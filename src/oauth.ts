@@ -313,6 +313,10 @@ async function postTokenForm(
  */
 export async function login(options: LoginOptions): Promise<LoginResult> {
   const { store, reporter } = options
+  const previous = options.newConnectionFor === undefined ? undefined : await store.active()
+  if (options.newConnectionFor !== undefined && (
+    !previous || previous.client_id !== options.newConnectionFor || options.clientId !== undefined
+  )) throw SiwcError.fromKey('connectionChanged', 'CONNECTION_CHANGED')
   const fetchFn = timedFetch(options.overrides?.fetchFn ?? fetch, options.signal, options.overrides?.httpTimeoutMs)
   const endpoints = await discoverEndpoints({ ...options.overrides, fetchFn })
   const hostId = await store.hostId()
@@ -356,6 +360,7 @@ export async function login(options: LoginOptions): Promise<LoginResult> {
     let record: AccountRecord
     let plan: boolean
     let firstTime: boolean
+    let previousSessionRevoked: boolean | undefined
     try {
       // A different issued client id on a reauthorization callback is a
       // different registration — never overwrite the selected account.
@@ -369,12 +374,13 @@ export async function login(options: LoginOptions): Promise<LoginResult> {
       if (!/^[A-Za-z0-9_-]{1,200}$/u.test(issuedClientId)) {
         throw new SiwcError('registration callback returned a malformed client id', 'REGISTRATION_INCOMPLETE')
       }
-      // Official devkit order: keep the issued registration BEFORE the one-time
-      // code exchange. If the exchange, identity check or save then fails, the
-      // next attempt reauthorizes this app instead of registering yet another
-      // one on the user's ChatGPT account.
+      // Keep the issued ID before spending the code. During explicit recovery,
+      // never switch away from the original connection until the new one works.
       if (existing === undefined) {
-        await store.saveRegistration({ client_id: issuedClientId, ext_agent_host_id: hostId })
+        await store.saveRegistration({
+          client_id: issuedClientId, ext_agent_host_id: hostId,
+          ...(previous ? { keepActive: true } : {}),
+        })
         mark('registered')
       }
 
@@ -422,9 +428,19 @@ export async function login(options: LoginOptions): Promise<LoginResult> {
         record.scopes = granted.filter(s => s.length > 0)
       }
       options.signal?.throwIfAborted()
-      mark('save')
-      await store.saveSignIn(record)
       plan = planGranted(record)
+      if (previous && !plan) throw SiwcError.fromKey('connectionPlanMissing', 'CONNECTION_PLAN_MISSING')
+      if (previous && !isSignedIn(record)) throw SiwcError.fromKey('connectionIncomplete', 'CONNECTION_INCOMPLETE')
+      mark('save')
+      if (previous) {
+        const oldRefreshToken = await switchConnection(store, previous, record, options.signal)
+        if (oldRefreshToken) {
+          mark('revoking')
+          previousSessionRevoked = await revokeSession(endpoints, previous.client_id, oldRefreshToken, fetchFn)
+        }
+      } else {
+        await store.saveSignIn(record)
+      }
       firstTime = existing === undefined && !(await store.welcomed().catch(() => false))
       await store.markWelcomed().catch(() => undefined)
     } catch (error) {
@@ -437,13 +453,37 @@ export async function login(options: LoginOptions): Promise<LoginResult> {
       ...(record.email === undefined ? {} : { email: record.email }),
       plan,
       firstTime,
+      previousSessionRevoked,
     })
     reporter?.line(record.email === undefined ? reporterEn.signedIn : formatMessage(reporterEn.signedInAs, { email: record.email }))
     reporter?.line(plan ? reporterEn.planGranted : reporterEn.planNotGranted)
-    return { account: record, planGranted: plan, firstRegistration: existing === undefined }
+    return { account: record, planGranted: plan, firstRegistration: existing === undefined,
+      ...(previousSessionRevoked === undefined ? {} : { previousSessionRevoked }) }
   } finally {
     callback.close()
   }
+}
+
+/** Switch and clear the previous credentials in one write. Re-read under the
+ * writer lock so revocation targets the latest refresh token, even after rotation. */
+async function switchConnection(
+  store: SiwcAccountsStore, previous: AccountRecord, next: AccountRecord, signal?: AbortSignal,
+): Promise<string | undefined> {
+  return store.modify(doc => {
+    signal?.throwIfAborted()
+    const current = doc.activeClientId === undefined ? Object.values(doc.accounts)[0] : doc.accounts[doc.activeClientId]
+    const pending = doc.accounts[next.client_id]
+    if (!current || current.client_id !== previous.client_id || current.subject !== previous.subject
+      || isSignedIn(current) !== isSignedIn(previous)
+      || current.client_id === next.client_id || pending?.subject !== '' || isSignedIn(pending)) {
+      throw SiwcError.fromKey('connectionChanged', 'CONNECTION_CHANGED')
+    }
+    const refreshToken = current.refresh_token
+    clearTokenFields(current)
+    doc.accounts[next.client_id] = next
+    doc.activeClientId = next.client_id
+    return refreshToken
+  })
 }
 
 interface CallbackServer {
@@ -456,7 +496,7 @@ interface CallbackServer {
 
 /** The final page the held loopback callback renders for one attempt. */
 export type CallbackOutcome =
-  | { ok: true; email?: string; plan: boolean; firstTime: boolean }
+  | { ok: true; email?: string; plan: boolean; firstTime: boolean; previousSessionRevoked?: boolean }
   | { ok: false; message: string }
 
 function startCallbackServer(pending: PendingAttempt, reporter?: LoginReporter): Promise<CallbackServer> {
@@ -490,7 +530,7 @@ function startCallbackServer(pending: PendingAttempt, reporter?: LoginReporter):
       held = undefined
       if (outcome.ok) {
         response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
-        response.end(successPage(outcome.email, outcome.plan, outcome.firstTime, heldLocale))
+        response.end(successPage(outcome.email, outcome.plan, outcome.firstTime, heldLocale, outcome.previousSessionRevoked))
       } else {
         response.writeHead(400, { 'content-type': 'text/html; charset=utf-8' })
         response.end(errorPage(outcome.message, heldLocale))
@@ -813,12 +853,37 @@ export async function ensureAccessToken(
   return { account, accessToken: account.access_token! }
 }
 
+/** Only revoke the specified session. Never look up or modify the active account here. */
+async function revokeSession(
+  endpoints: SiwcEndpoints, clientId: string, refreshToken: string, fetchFn: typeof fetch,
+): Promise<boolean> {
+  if (!endpoints.revocationEndpoint) return false
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const response = await fetchFn(endpoints.revocationEndpoint, {
+        method: 'POST',
+        redirect: 'error',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          token: refreshToken, token_type_hint: 'refresh_token', client_id: clientId,
+        }).toString(),
+      })
+      if (response.status === 200) return true
+      if (response.status < 500) return false
+    } catch {
+      // A network failure leaves remote revocation unconfirmed.
+    }
+    if (attempt < 2) await new Promise(r => setTimeout(r, 250 * (attempt + 1)))
+  }
+  return false
+}
+
 /**
  * Sign out: revoke the renewable session (refresh token) at the
  * discovery document's revocation endpoint, then clear local tokens.
  * The registration survives unless `purge` is set. Revocation retries
  * transient failures; an unconfirmed revocation is reported, and the
- * user can always disconnect the app in ChatGPT settings instead.
+ * user can check the connection in ChatGPT settings.
  */
 export async function logout(
   store: SiwcAccountsStore,
@@ -831,29 +896,8 @@ export async function logout(
   let revoked = false
   if (account.refresh_token !== undefined) {
     const endpoints = await discoverEndpoints(options?.overrides)
-    if (endpoints.revocationEndpoint !== undefined) {
-      const fetchFn = timedFetch(options?.overrides?.fetchFn ?? fetch, undefined, options?.overrides?.httpTimeoutMs)
-      for (let attempt = 0; attempt < 3 && !revoked; attempt++) {
-        try {
-          const response = await fetchFn(endpoints.revocationEndpoint, {
-            method: 'POST',
-            redirect: 'error',
-            headers: { 'content-type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({
-              token: account.refresh_token,
-              token_type_hint: 'refresh_token',
-              client_id: account.client_id,
-            }).toString(),
-          })
-          // An empty 200 is success, including for an already-invalid token.
-          if (response.status === 200) revoked = true
-          else if (response.status < 500) break
-        } catch {
-          // network failure: retry with backoff below
-        }
-        if (!revoked && attempt < 2) await new Promise(r => setTimeout(r, 250 * (attempt + 1)))
-      }
-    }
+    const fetchFn = timedFetch(options?.overrides?.fetchFn ?? fetch, undefined, options?.overrides?.httpTimeoutMs)
+    revoked = await revokeSession(endpoints, account.client_id, account.refresh_token, fetchFn)
   }
   if (options?.purge === true) await store.remove(account.client_id)
   else await store.clearTokens(account.client_id)

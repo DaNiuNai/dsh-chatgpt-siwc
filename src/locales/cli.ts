@@ -11,9 +11,9 @@ import { asLocale, compileMatcher, formatMessage, localeFromEnv, type Dictionari
 export const cliEn = {
   loginPlanGranted: 'You can now choose a ChatGPT model in DSH.',
   loginPlanNotGranted: 'Check this app’s access and usage limit in ChatGPT settings.',
-  firstSignIn: 'ChatGPT registered this app on this device.',
+  firstSignIn: 'ChatGPT created a connection for DSH on this device.',
   notSignedIn: 'Run dsh-chatgpt-siwc login to sign in.',
-  registrationOnly: 'App registered. Sign-in is incomplete. Run login again with the same account file and omit --new to reuse this registration.',
+  registrationOnly: 'ChatGPT created a connection, but sign-in is incomplete. Run login again with the same account file. Use --new only for a separate connection.',
   statusPlanGranted: 'Plan access granted.',
   statusPlanNotGranted: 'Sign in again and allow this app to use your ChatGPT plan.',
   signedOutRevoked: 'Signed out. OpenAI ended this session.',
@@ -37,9 +37,9 @@ export type CliMessageKey = keyof typeof cliEn
 export const cliZh: Record<CliMessageKey, string> = {
   loginPlanGranted: '现在可以在 DSH 中选择 ChatGPT 模型了。',
   loginPlanNotGranted: '请在 ChatGPT 设置中检查此应用的套餐权限和用量上限。',
-  firstSignIn: '此应用已在这台设备上完成 ChatGPT 注册。',
+  firstSignIn: 'ChatGPT 已为这台设备上的 DSH 建立连接。',
   notSignedIn: '尚未登录。请运行 dsh-chatgpt-siwc login。',
-  registrationOnly: '应用已注册，登录未完成。请使用同一账户文件再次运行 login，不加 --new 即可复用此注册。',
+  registrationOnly: '应用已注册，登录未完成。ChatGPT 已保存这条连接，请使用同一账户文件再次运行 login。只有需要另建连接时才加 --new。',
   statusPlanGranted: '已授权使用套餐。',
   statusPlanNotGranted: '尚未授权使用套餐。请重新登录并允许使用套餐。',
   signedOutRevoked: '已退出登录，OpenAI 已结束本次会话。',

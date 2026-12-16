@@ -208,9 +208,12 @@ export class AccountsStore implements SiwcAccountsStore {
    * overwrites an existing record; becomes active only when no signed-in
    * account is active, so a failed second sign-in never displaces the first.
    */
-  async saveRegistration(input: { client_id: string; ext_agent_host_id: string }): Promise<void> {
+  async saveRegistration(input: { client_id: string; ext_agent_host_id: string; keepActive?: boolean }): Promise<void> {
     await this.modify((doc) => {
-      if (doc.accounts[input.client_id] !== undefined) return
+      if (doc.accounts[input.client_id] !== undefined) {
+        if (input.keepActive) throw SiwcError.fromKey('connectionExists', 'CONNECTION_EXISTS')
+        return
+      }
       doc.accounts[input.client_id] = {
         issuer: ISSUER,
         subject: '',
@@ -219,8 +222,8 @@ export class AccountsStore implements SiwcAccountsStore {
         scopes: [],
         saved_at: new Date().toISOString(),
       }
-      const active = doc.activeClientId === undefined ? undefined : doc.accounts[doc.activeClientId]
-      if (!isSignedIn(active)) doc.activeClientId = input.client_id
+      const active = doc.activeClientId === undefined ? Object.values(doc.accounts)[0] : doc.accounts[doc.activeClientId]
+      if (!input.keepActive && !isSignedIn(active)) doc.activeClientId = input.client_id
     })
   }
 

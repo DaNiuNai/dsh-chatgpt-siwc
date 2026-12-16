@@ -26,6 +26,6 @@ export declare function pageLocale(acceptLanguage: string | readonly string[] | 
 /** Shown in the browser tab while the user completes consent on OpenAI's page (the root of the loopback server). */
 export declare function waitingPage(requested?: Locale): string;
 /** Shown on the loopback callback after a validated sign-in. */
-export declare function successPage(email: string | undefined, plan: boolean, firstTime: boolean, requested?: Locale): string;
+export declare function successPage(email: string | undefined, plan: boolean, firstTime: boolean, requested?: Locale, previousSessionRevoked?: boolean): string;
 /** Shown on the loopback callback when the flow fails or is denied. */
 export declare function errorPage(message: string, requested?: Locale): string;

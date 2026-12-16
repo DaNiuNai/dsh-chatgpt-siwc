@@ -33,10 +33,55 @@ describe.each([['zh', zh], ['en', en]])('account panel in %s', (_, messages) => 
     const rendered = panelText({ status }, messages)
     expect(rendered).toContain(messages.registrationOnly)
     expect(rendered).toContain(messages.resumeSignIn)
+    expect(rendered).toContain(messages.newConnection)
+    expect(rendered).toContain(messages.regionHint)
+    expect(rendered).not.toContain(messages.recoveryHint)
     expect(rendered).toContain(messages.stageExchange)
     expect(rendered).toContain(formatMessage(messages.errTokenRegionUnsupported, { code, status: 403 }))
     expect(rendered.split(code)).toHaveLength(2)
     expect(rendered).not.toContain(messages.planReady)
+  })
+
+  it('offers a first sign-in only when there is no existing connection', () => {
+    const rendered = panelText({ status: { signedIn: false } }, messages)
+    expect(rendered).toContain(messages.accountDescription)
+    expect(rendered).toContain(messages.signIn)
+    expect(rendered).not.toContain(messages.newConnection)
+  })
+
+  it('shows recovery advice and requires confirmation before replacing a session', () => {
+    const status = { signedIn: true, account: { clientId: 'old', planGranted: true } }
+    const current = panelText({ status }, messages)
+    expect(current).toContain(messages.managementHint)
+    expect(current).toContain(messages.newConnection)
+    expect(current).not.toContain(messages.newConnectionConfirm)
+    const confirm = panelText({ status, confirmNewFor: 'old' }, messages)
+    for (const key of ['newConnectionTitle', 'newConnectionBody', 'newConnectionSession', 'newConnectionConfirm', 'newConnectionCancel']) {
+      expect(confirm).toContain(messages[key])
+    }
+    expect(panelText({ status, confirmNewFor: 'other' }, messages)).not.toContain(messages.newConnectionConfirm)
+    const partial = { signedIn: false, account: { clientId: 'old', registrationOnly: true } }
+    expect(panelText({ status: partial, confirmNewFor: 'old' }, messages)).not.toContain(messages.newConnectionSession)
+  })
+
+  it('shows cleanup progress without offering another login or cancellation', () => {
+    const status = { signedIn: true, account: { clientId: 'new' }, attempt: { phase: 'waiting', newConnection: true, stage: 'revoking' } }
+    const rendered = panelText({ status }, messages)
+    expect(rendered).toContain(messages.endingPreviousSession)
+    expect(rendered).not.toContain(messages.newConnection)
+    expect(rendered).not.toContain(messages.cancelSignIn)
+    expect(rendered).not.toContain(messages.openSignIn)
+  })
+
+  it.each([true, false, undefined])('reports a successful switch and previous session outcome %s', previousSessionRevoked => {
+    const attempt = { phase: 'succeeded', newConnection: true, previousSessionRevoked }
+    const status = { signedIn: true, account: { clientId: 'new', planGranted: true }, attempt }
+    const rendered = panelText({ status }, messages)
+    const result = previousSessionRevoked === undefined ? 'newConnectionReady'
+      : previousSessionRevoked ? 'previousSessionRevoked' : 'previousSessionUnconfirmed'
+    expect(rendered).toContain(messages[result])
+    expect(rendered).not.toContain(messages.signOutUnconfirmed)
+    expect(rendered).not.toContain(messages.registrationOnly)
   })
 
   it.each([true, false])('shows the correct sign-out confirmation for revoked=%s', revoked => {

@@ -86,6 +86,7 @@ export type CallbackOutcome = {
     email?: string;
     plan: boolean;
     firstTime: boolean;
+    previousSessionRevoked?: boolean;
 } | {
     ok: false;
     message: string;
@@ -144,7 +145,7 @@ export declare function ensureAccessToken(store: SiwcAccountsStore, options?: {
  * discovery document's revocation endpoint, then clear local tokens.
  * The registration survives unless `purge` is set. Revocation retries
  * transient failures; an unconfirmed revocation is reported, and the
- * user can always disconnect the app in ChatGPT settings instead.
+ * user can check the connection in ChatGPT settings.
  */
 export declare function logout(store: SiwcAccountsStore, options?: {
     clientId?: string;

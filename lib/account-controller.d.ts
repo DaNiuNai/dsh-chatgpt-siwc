@@ -20,6 +20,7 @@ export declare class SiwcAccountController extends TypertRemoteService {
     getStatus(): Promise<SiwcAccountStatus>;
     refreshCatalog(): Promise<SiwcAccountStatus>;
     startSignIn(clientId?: string): Promise<SiwcSignInStart>;
+    startNewSignIn(currentClientId: string): Promise<SiwcSignInStart>;
     /**
      * Fallback for a browser that cannot reach this host's loopback listener:
      * deliver the pasted callback URL to that listener as a local GET request.

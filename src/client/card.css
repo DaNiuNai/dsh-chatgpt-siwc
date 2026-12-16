@@ -231,6 +231,10 @@
 .siwc-account :is(button, a):focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 3px; }
 .siwc-account .siwc-account-error { color: var(--dsw-alias-state-error-primary); }
 .siwc-signout-confirm, .siwc-signout-warning { margin: 12px 0; padding: 12px; border: .5px solid var(--dsw-alias-state-warn-primary); border-radius: var(--dsw-radius-lg); }
+.siwc-account .siwc-recovery-hint { margin: 12px 0; font-size: 13px; }
+.siwc-connection-confirm { margin: 12px 0; padding: 12px; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); }
+.siwc-connection-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.siwc-connection-confirm .siwc-connection-actions { margin-top: 12px; justify-content: flex-end; }
 .siwc-account-pending {
   display: flex; flex-direction: column; gap: 10px;
   margin: 12px 0; padding: 12px;

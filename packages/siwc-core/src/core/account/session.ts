@@ -70,10 +70,23 @@ export class SiwcAccountSession {
     return this.getStatus()
   }
 
-  async startSignIn(clientId?: string): Promise<SiwcSignInStart> {
+  startSignIn(clientId?: string): Promise<SiwcSignInStart> {
+    return this.beginSignIn({ kind: 'reuse', clientId })
+  }
+
+  /** Only a confirmed recovery action may bypass the saved registration. */
+  startNewSignIn(currentClientId: string): Promise<SiwcSignInStart> {
+    if (!currentClientId) return Promise.reject(SiwcError.fromKey('connectionChanged', 'CONNECTION_CHANGED'))
+    return this.beginSignIn({ kind: 'new', currentClientId })
+  }
+
+  private async beginSignIn(target: { kind: 'reuse'; clientId?: string } | { kind: 'new'; currentClientId: string }): Promise<SiwcSignInStart> {
     if (this.signingOut) throw new SiwcError('ChatGPT sign-out is still in progress', 'SIGN_OUT_IN_PROGRESS')
     if (this.attempt && !this.attempt.finished) throw new SiwcError('a ChatGPT sign-in is already in progress', 'LOGIN_IN_PROGRESS')
-    const attempt: LiveAttempt = { id: this.host.newId(), phase: 'waiting', finished: false, controller: new AbortController() }
+    const attempt: LiveAttempt = {
+      id: this.host.newId(), phase: 'waiting', finished: false, controller: new AbortController(),
+      ...(target.kind === 'new' ? { newConnection: true } : {}),
+    }
     this.attempt = attempt
     let resolveUrl!: (url: string) => void, rejectUrl!: (error: Error) => void, hasUrl = false
     const urlReady = new Promise<string>((resolve, reject) => { resolveUrl = resolve; rejectUrl = reject })
@@ -83,18 +96,20 @@ export class SiwcAccountSession {
       hasUrl = true; attempt.authorizationUrl = url; resolveUrl(url)
     }, stage: stage => {
       attempt.stage = stage
+      if (stage === 'callback') attempt.authorizationUrl = undefined
       this.host.log('info', `sign-in ${attempt.id.slice(0, 8)}: ${stage}`)
     } }
     const run = async () => {
-      // The panel may still be loading, or may just have signed out. Resolve a
-      // missing selection from this store before starting a new registration.
       const store = this.host.store()
-      const selected = clientId ?? (await store.active())?.client_id
+      const selection = target.kind === 'new'
+        ? { newConnectionFor: target.currentClientId }
+        : { clientId: target.clientId ?? (await store.active())?.client_id }
       attempt.controller.signal.throwIfAborted()
-      return this.host.auth.login({ store, agentNameHint: this.host.agentNameHint(), clientId: selected,
+      return this.host.auth.login({ store, agentNameHint: this.host.agentNameHint(), ...selection,
         openBrowser: false, reporter, signal: attempt.controller.signal })
     }
-    const running = run().then(() => {
+    const running = run().then(result => {
+      attempt.previousSessionRevoked = result.previousSessionRevoked
       attempt.phase = 'succeeded'; attempt.authorizationUrl = undefined; this.host.emit()
     }, error => {
       attempt.phase = attempt.controller.signal.aborted ? 'cancelled' : 'failed'
@@ -139,7 +154,15 @@ export class SiwcAccountSession {
   }
 
   private publicAttempt(attempt: LiveAttempt): SiwcAccountAttempt {
-    return { id: attempt.id, phase: attempt.phase, ...(attempt.authorizationUrl ? { authorizationUrl: attempt.authorizationUrl } : {}), ...(attempt.error ? { error: attempt.error } : {}), ...(attempt.code ? { code: attempt.code } : {}), ...(attempt.stage ? { stage: attempt.stage } : {}) }
+    return {
+      id: attempt.id, phase: attempt.phase,
+      ...(attempt.authorizationUrl ? { authorizationUrl: attempt.authorizationUrl } : {}),
+      ...(attempt.error ? { error: attempt.error } : {}),
+      ...(attempt.code ? { code: attempt.code } : {}),
+      ...(attempt.stage ? { stage: attempt.stage } : {}),
+      ...(attempt.newConnection ? { newConnection: true } : {}),
+      ...(attempt.previousSessionRevoked === undefined ? {} : { previousSessionRevoked: attempt.previousSessionRevoked }),
+    }
   }
 }
 
@@ -152,6 +175,8 @@ function errorCode(error: unknown): string {
 function safeError(error: unknown): string {
   if (error instanceof TokenEndpointError) return error.message
   if (error instanceof SiwcError) {
+    if (error.key === 'connectionChanged' || error.key === 'connectionExists'
+      || error.key === 'connectionPlanMissing' || error.key === 'connectionIncomplete') return error.message
     const code = errorCode(error)
     return `${code}: ChatGPT sign-in could not be completed. Try again.`
   }

@@ -28,10 +28,14 @@ export interface SiwcAccountAttempt {
   code?: string
   /** Last sign-in stage reached; on failure, the stage that broke. */
   stage?: SiwcLoginStage
+  /** Explicitly creating a separate connection instead of resuming the saved one. */
+  newConnection?: boolean
+  /** Absent if no previous session needed revocation. */
+  previousSessionRevoked?: boolean
 }
 
 /** Ordered, token-free sign-in stages reported by the host. */
-export type SiwcLoginStage = 'listening' | 'authorize' | 'callback' | 'registered' | 'exchange' | 'verify' | 'save' | 'done'
+export type SiwcLoginStage = 'listening' | 'authorize' | 'callback' | 'registered' | 'exchange' | 'verify' | 'save' | 'revoking' | 'done'
 
 export interface SiwcAccountStatus {
   signedIn: boolean

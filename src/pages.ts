@@ -87,7 +87,7 @@ export function waitingPage(requested: Locale = 'en'): string {
 }
 
 /** Shown on the loopback callback after a validated sign-in. */
-export function successPage(email: string | undefined, plan: boolean, firstTime: boolean, requested: Locale = 'en'): string {
+export function successPage(email: string | undefined, plan: boolean, firstTime: boolean, requested: Locale = 'en', previousSessionRevoked?: boolean): string {
   const locale = supported(requested)
   const t = copy(locale)
   return page(locale, t('successTitle'), `
@@ -99,6 +99,9 @@ export function successPage(email: string | undefined, plan: boolean, firstTime:
     ${firstTime && plan
       ? `<p class="fine">${t('firstTimeHint')}</p>`
       : ''}
+    ${previousSessionRevoked === undefined ? '' : previousSessionRevoked
+      ? `<p>${t('previousSessionRevoked')}</p>`
+      : `<p class="err">${t('previousSessionUnconfirmed')}</p>`}
     <p class="fine">${t('successClose')}</p>`)
 }
 

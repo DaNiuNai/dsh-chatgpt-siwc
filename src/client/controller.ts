@@ -132,5 +132,9 @@ export class SiwcCardController {
 
 function emptyAccountFace(): AccountFace {
   const store = createSnapshotStore<AccountState>({ busy: false, loading: false, confirmSignOut: false })
-  return { hooks: { siwcAccount: store }, refresh() {}, refreshCatalog() {}, signIn() {}, completeSignIn() {}, cancel() {}, requestSignOut() {}, cancelSignOut() {}, signOut() {} }
+  return {
+    hooks: { siwcAccount: store }, refresh() {}, refreshCatalog() {}, signIn() {},
+    requestNewConnection() {}, cancelNewConnection() {}, confirmNewConnection() {},
+    completeSignIn() {}, cancel() {}, requestSignOut() {}, cancelSignOut() {}, signOut() {},
+  }
 }

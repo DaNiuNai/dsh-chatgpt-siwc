@@ -35,6 +35,8 @@ export interface LoginOptions {
     agentNameHint: string;
     /** Reauthorize this registered account instead of starting fresh. */
     clientId?: string;
+    /** Start a separate connection, provided the confirmed account is still selected. */
+    newConnectionFor?: string;
     openBrowser?: boolean;
     reporter?: LoginReporter;
     signal?: AbortSignal;
@@ -45,4 +47,5 @@ export interface LoginResult {
     account: AccountRecord;
     planGranted: boolean;
     firstRegistration: boolean;
+    previousSessionRevoked?: boolean;
 }

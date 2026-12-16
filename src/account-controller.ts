@@ -83,6 +83,11 @@ export class SiwcAccountController extends TypertRemoteService {
     return this.session.startSignIn(clientId)
   }
 
+  @Remote
+  async startNewSignIn(currentClientId: string): Promise<SiwcSignInStart> {
+    return this.session.startNewSignIn(currentClientId)
+  }
+
   /**
    * Fallback for a browser that cannot reach this host's loopback listener:
    * deliver the pasted callback URL to that listener as a local GET request.

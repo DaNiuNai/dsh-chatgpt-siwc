@@ -56,7 +56,7 @@ export function SiwcCard(props: SiwcCardProps) {
   return <><SiwcConfigForm t={t} state={state} face={props} /><SiwcAccountPanel t={t} state={accountState} face={props} /></>
 }
 
-const STAGE_KEYS = { listening: 'stageListening', authorize: 'stageAuthorize', callback: 'stageCallback', registered: 'stageRegistered', exchange: 'stageExchange', verify: 'stageVerify', save: 'stageSave', done: 'stageDone' } as const
+const STAGE_KEYS = { listening: 'stageListening', authorize: 'stageAuthorize', callback: 'stageCallback', registered: 'stageRegistered', exchange: 'stageExchange', verify: 'stageVerify', save: 'stageSave', revoking: 'stageRevoking', done: 'stageDone' } as const
 function stageKey(stage: keyof typeof STAGE_KEYS): (typeof STAGE_KEYS)[keyof typeof STAGE_KEYS] { return STAGE_KEYS[stage] ?? 'stageAuthorize' }
 
 export function SiwcAccountPanel({ t, state, face }: { t: T; state: import('./account-controller.ts').AccountState; face: SiwcCardProps }) {
@@ -89,10 +89,24 @@ export function SiwcAccountPanel({ t, state, face }: { t: T; state: import('./ac
   const registrationOnly = !status?.signedIn && status?.account?.registrationOnly
   const badge = status?.signedIn ? t('connected') : registrationOnly ? t('registrationOnly') : t('disconnected')
   const signInLabel = status?.signedIn ? t('reauthorize') : registrationOnly ? t('resumeSignIn') : t('signIn')
+  const confirmingNew = !!state.confirmNewFor && state.confirmNewFor === status?.account?.clientId
+  const confirming = confirmingNew || state.confirmSignOut
+  const switching = status?.attempt?.newConnection
+  const revoked = status?.attempt?.previousSessionRevoked
+  const finishing = status?.attempt?.stage === 'save' || status?.attempt?.stage === 'revoking'
   return <section className="siwc-account" aria-label={t('accountTitle')}>
-    <header><div><h3>{t('accountTitle')}</h3><p>{t('accountDescription')}</p></div><span className={status?.signedIn ? 'siwc-account-badge is-connected' : 'siwc-account-badge'}>{badge}</span></header>
+    <header>
+      <h3>{t('accountTitle')}</h3>
+      <span className={status?.signedIn ? 'siwc-account-badge is-connected' : 'siwc-account-badge'}>{badge}</span>
+    </header>
+    {!status?.signedIn && !pending && !confirming ? <p>{t('accountDescription')}</p> : null}
     {state.loading ? <p role="status">{t('loading')}</p> : null}
-    {registrationOnly && !pending ? <p role="status">{t('registrationHint')}</p> : null}
+    {registrationOnly && !pending && !confirming ? <p role="status">{t('registrationHint')}</p> : null}
+    {switching && status?.attempt?.phase === 'succeeded' && status.signedIn
+      ? revoked === false
+        ? <p role="alert" className="siwc-signout-warning">{t('previousSessionUnconfirmed')}</p>
+        : <p role="status">{t(revoked ? 'previousSessionRevoked' : 'newConnectionReady')}</p>
+      : null}
     {!status?.signedIn && !pending && state.signOutRevoked !== undefined
       ? state.signOutRevoked
         ? <p role="status">{t('signOutRevoked')}</p>
@@ -113,49 +127,11 @@ export function SiwcAccountPanel({ t, state, face }: { t: T; state: import('./ac
         </p>
       )
     })() : null}
-    {status?.signedIn && status.account?.usageWindow != null ? <UsageWindowPanel t={t} window={status.account.usageWindow} /> : null}
-    {status?.signedIn && status.account?.planGranted ? (
-      <div className="siwc-catalog">
-        <div className="siwc-catalog-head">
-          <div>
-            <strong>{t('catalogTitle')}</strong>
-            {status.account.catalogUpdatedAt ? <span className="siwc-catalog-updated"> · {t('catalogUpdatedAt', { time: new Date(status.account.catalogUpdatedAt).toLocaleString() })}</span> : null}
-          </div>
-          <button type="button" onClick={face.refreshCatalog} disabled={state.loading || state.busy}>{t('refreshCatalog')}</button>
-        </div>
-        {status.account.catalog && status.account.catalog.length > 0 ? (
-          <table className="siwc-catalog-table">
-            <thead>
-              <tr>
-                <th>{t('catalogColModel')}</th>
-                <th>{t('catalogColContext')}</th>
-                <th>{t('catalogColMaxContext')}</th>
-                <th>{t('catalogColEfforts')}</th>
-                <th>{t('catalogColTier')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {status.account.catalog.map(model => (
-                <tr key={model.slug}>
-                  <td><code>{model.slug}</code>{model.displayName !== model.slug ? ` (${model.displayName})` : ''}</td>
-                  <td>{model.contextWindow !== undefined ? model.contextWindow.toLocaleString() : '—'}</td>
-                  <td>{model.maxContextWindow !== undefined ? model.maxContextWindow.toLocaleString() : '—'}</td>
-                  <td>{model.efforts.length > 0 ? model.efforts.map(id => Object.hasOwn(levels, id) ? levels[id] : id).join(', ') : '—'}</td>
-                  <td>
-                    {model.fastAvailable ? <span className="siwc-tier-badge">{t('catalogFastBadge')}</span> : null}
-                    {model.visibility === 'hide' ? <span className="siwc-hidden-badge">{t('catalogHiddenBadge')}</span> : null}
-                    {!model.fastAvailable && model.visibility !== 'hide' ? '—' : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : <p className="siwc-catalog-empty">{t('catalogEmpty')}</p>}
-      </div>
-    ) : null}
     {pending ? (
       <div className="siwc-account-pending">
-        <p>{t('waitingForSignIn')}</p>
+        <p role="status">{status?.attempt?.stage === 'revoking' ? t('endingPreviousSession')
+          : !status?.attempt?.authorizationUrl ? t('finalizingSignIn')
+          : t(switching ? 'newConnectionWaiting' : 'waitingForSignIn')}</p>
         {status?.attempt?.authorizationUrl ? (
           <>
             <a href={status.attempt.authorizationUrl} target="_blank" rel="noreferrer">{t('openSignIn')}</a>
@@ -200,19 +176,79 @@ export function SiwcAccountPanel({ t, state, face }: { t: T; state: import('./ac
             </div>
           </>
         ) : null}
-        <button type="button" onClick={face.cancel} disabled={state.busy}>{t('cancelSignIn')}</button>
+        {!finishing ? <button type="button" onClick={face.cancel} disabled={state.busy}>{t('cancelSignIn')}</button> : null}
       </div>
     ) : null}
     {status?.attempt?.phase === 'failed' && !state.message && !state.messageKey ? <p role="alert" className="siwc-account-error">{failure ? t(errorLocaleKey(failure.key), failure.params) : t('signInFailed')}</p> : null}
     {status?.attempt?.phase === 'failed' && status.attempt.stage ? <p className="siwc-account-stage">{t('failedAt', { stage: t(stageKey(status.attempt.stage)) })}{status.attempt.code && !failure?.params.code && failure?.key !== 'tokenHttpError' ? ` · ${status.attempt.code}` : ''}</p> : null}
     {state.message || state.messageKey ? <p role="alert" className="siwc-account-error">{accountErrorText(t, state)}</p> : null}
+    {status?.account && !pending && !confirming ? <p className="siwc-recovery-hint">
+      {t(failure?.key === 'tokenRegionUnsupported' ? 'regionHint'
+        : status.signedIn && status.account.planGranted ? 'managementHint' : 'recoveryHint')}
+    </p> : null}
+    {confirmingNew && !pending ? (
+      <div className="siwc-connection-confirm" role="group" aria-label={t('newConnectionTitle')}>
+        <strong>{t('newConnectionTitle')}</strong>
+        <p>{t('newConnectionBody')}</p>
+        {status?.signedIn ? <p>{t('newConnectionSession')}</p> : null}
+        <div className="siwc-connection-actions">
+          <button type="button" onClick={face.cancelNewConnection} disabled={state.busy}>{t('newConnectionCancel')}</button>
+          <button type="button" onClick={face.confirmNewConnection} disabled={state.busy}>{t('newConnectionConfirm')}</button>
+        </div>
+      </div>
+    ) : null}
     {state.confirmSignOut ? <div className="siwc-signout-confirm"><strong>{t('signOutConfirmTitle')}</strong><p>{t('signOutConfirmBody')}</p><button onClick={face.cancelSignOut}>{t('keepConnected')}</button><button onClick={face.signOut} disabled={state.busy}>{t('signOut')}</button></div> : null}
     <footer>
       {status?.account?.accessTokenExpiresAt ? <span>{t('tokenRefreshes')} <time dateTime={status.account.accessTokenExpiresAt}>{new Date(status.account.accessTokenExpiresAt).toLocaleString()}</time></span> : null}
       <button type="button" onClick={face.refresh} disabled={state.loading || state.busy}>{t('refresh')}</button>
-      {!pending && (!status?.signedIn || status.account) ? <button type="button" onClick={face.signIn} disabled={state.loading || state.busy}>{state.busy ? t('working') : signInLabel}</button> : null}
-      {status?.signedIn && !state.confirmSignOut && !pending ? <button type="button" onClick={face.requestSignOut} disabled={state.busy}>{t('signOut')}</button> : null}
+      {!pending && !confirming && (!status?.signedIn || status.account) ? (
+        <div className="siwc-connection-actions">
+          <button type="button" onClick={face.signIn} disabled={state.loading || state.busy}>{state.busy ? t('working') : signInLabel}</button>
+          {status?.account ? <button type="button" onClick={face.requestNewConnection} disabled={state.loading || state.busy}>{t('newConnection')}</button> : null}
+          {status?.signedIn ? <button type="button" onClick={face.requestSignOut} disabled={state.busy}>{t('signOut')}</button> : null}
+        </div>
+      ) : null}
     </footer>
+    {status?.signedIn && status.account?.usageWindow != null ? <UsageWindowPanel t={t} window={status.account.usageWindow} /> : null}
+    {status?.signedIn && status.account?.planGranted ? (
+      <div className="siwc-catalog">
+        <div className="siwc-catalog-head">
+          <div>
+            <strong>{t('catalogTitle')}</strong>
+            {status.account.catalogUpdatedAt ? <span className="siwc-catalog-updated"> · {t('catalogUpdatedAt', { time: new Date(status.account.catalogUpdatedAt).toLocaleString() })}</span> : null}
+          </div>
+          <button type="button" onClick={face.refreshCatalog} disabled={state.loading || state.busy || pending || confirming}>{t('refreshCatalog')}</button>
+        </div>
+        {status.account.catalog && status.account.catalog.length > 0 ? (
+          <table className="siwc-catalog-table">
+            <thead>
+              <tr>
+                <th>{t('catalogColModel')}</th>
+                <th>{t('catalogColContext')}</th>
+                <th>{t('catalogColMaxContext')}</th>
+                <th>{t('catalogColEfforts')}</th>
+                <th>{t('catalogColTier')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {status.account.catalog.map(model => (
+                <tr key={model.slug}>
+                  <td><code>{model.slug}</code>{model.displayName !== model.slug ? ` (${model.displayName})` : ''}</td>
+                  <td>{model.contextWindow !== undefined ? model.contextWindow.toLocaleString() : '—'}</td>
+                  <td>{model.maxContextWindow !== undefined ? model.maxContextWindow.toLocaleString() : '—'}</td>
+                  <td>{model.efforts.length > 0 ? model.efforts.map(id => Object.hasOwn(levels, id) ? levels[id] : id).join(', ') : '—'}</td>
+                  <td>
+                    {model.fastAvailable ? <span className="siwc-tier-badge">{t('catalogFastBadge')}</span> : null}
+                    {model.visibility === 'hide' ? <span className="siwc-hidden-badge">{t('catalogHiddenBadge')}</span> : null}
+                    {!model.fastAvailable && model.visibility !== 'hide' ? '—' : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : <p className="siwc-catalog-empty">{t('catalogEmpty')}</p>}
+      </div>
+    ) : null}
   </section>
 }
 

@@ -268,14 +268,15 @@ npm test
 
 | 你想做 | 运行 / 调用 | 说明 |
 | --- | --- | --- |
-| 登录 | 卡片 → **使用 ChatGPT 登录**，或 `dsh-chatgpt-siwc login` | 交互式；浏览器和 DSH 必须在同一台机器上 |
+| 登录 | 卡片 → **使用 ChatGPT 登录**，或 `dsh-chatgpt-siwc login` | 浏览器与 DSH 在不同设备上时，可在插件中粘贴[授权后的网址](../README.md#授权后浏览器提示无法连接) |
+| 更换连接 | 卡片 → **新建连接** → **前往浏览器授权** | 新连接验证通过并取得套餐权限后，切换当前连接并清除本机旧凭证，再尝试结束旧会话。保留设备标识 |
 | 检查是否已登录 | `dsh-chatgpt-siwc status` | 不含 token 的账户公开视图 |
 | 重建模型索引 | 卡片 → **刷新目录**，或 `dsh-chatgpt-siwc models` | 按 slug 合并能力；打印可见模型 ID、名称、声明的力度 ID；不打印凭证 |
 | 检查加载的是哪个构建 | `dsh-chatgpt-siwc doctor` | 每次安装后首先检查；同时打印加载路径 |
 | 检查就绪状态与缓存模型 | `dsh-chatgpt-siwc discover` 或工具 `siwc_discover` | 不含 token 与 PII 的摘要/JSON；传入 `--refresh` / `refresh: true` 可刷新 `/v1/models` |
 | 启用快速层级（`priority`） | 卡片 → **服务层级**（`priority`），或配置 `serviceTier: 'priority'` | 仅在目录声明 `priority` 时发送；遇到 `400 service_tier` 时回退一次；更快消耗套餐额度 |
 | 限制上下文窗口或显示隐藏模型 | 卡片 → **上下文预算** / **包含隐藏的目录模型** / **单模型覆盖配置** | 钳位至不超过目录 `context_window`；工具模型除非在覆盖项中指定否则仍排除 |
-| 退出登录 | 卡片 → 断开连接，或 `dsh-chatgpt-siwc logout` | 在发现文档的撤销端点撤销，再清除本地令牌；`--purge` 删除账户记录 |
+| 退出登录 | 卡片 → **退出登录**，或 `dsh-chatgpt-siwc logout` | 尝试结束会话并清除本机令牌。加 `--purge` 会同时删除本机账户记录 |
 | 看登录停在哪一步 | 卡片错误行或宿主日志 | 说出步骤 + 机器码（例如 *exchanging the approval for access*） |
 | 改推理力度 | 在 DSH 里选，或在配置里设 `reasoningEffort` | 显式单次请求的无效力度保持严格拒绝；模型不支持的默认力度会被省略 |
 

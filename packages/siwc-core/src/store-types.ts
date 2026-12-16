@@ -126,7 +126,7 @@ export interface SiwcAccountsStore {
   welcomed(): Promise<boolean>
   markWelcomed(): Promise<void>
   saveSignIn(record: AccountRecord): Promise<void>
-  saveRegistration(input: { client_id: string; ext_agent_host_id: string }): Promise<void>
+  saveRegistration(input: { client_id: string; ext_agent_host_id: string; keepActive?: boolean }): Promise<void>
   saveTokens(clientId: string, tokens: TokenSet): Promise<AccountRecord>
   clearTokens(clientId: string): Promise<void>
   remove(clientId: string): Promise<void>

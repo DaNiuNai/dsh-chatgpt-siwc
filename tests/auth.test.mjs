@@ -1,9 +1,11 @@
 import { execFileSync } from 'node:child_process'
+import { generateKeyPairSync, sign } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { get } from 'node:http'
 import { join } from 'node:path'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { SiwcAccountSession } from '#siwc-lib/core/account/session'
+import { ISSUER } from '#siwc-lib/constants'
 import { localizeError, TokenEndpointError } from '#siwc-lib/errors'
 import { AccountsStore, isSignedIn, planGranted } from '../lib/store.js'
 import { login, logout, manualCallbackUrl, refreshAccount } from '../lib/oauth.js'
@@ -50,10 +52,10 @@ function sessionFor(store, fetchFn) {
 }
 
 // Only the loopback callback is real. All requests to the identity provider are injected.
-function callbackPage(authorizationUrl) {
+function callbackPage(authorizationUrl, issuedId = clientId) {
   const params = new URL(authorizationUrl).searchParams
   const callback = new URL(params.get('redirect_uri'))
-  callback.search = new URLSearchParams({ state: params.get('state'), code: 'fixture', client_id: clientId })
+  callback.search = new URLSearchParams({ state: params.get('state'), code: 'fixture', client_id: issuedId })
   const target = manualCallbackUrl(authorizationUrl, callback.href)
   return new Promise((resolve, reject) => {
     get(target, { headers: { 'accept-language': 'zh' }, agent: false }, async response => {
@@ -140,20 +142,24 @@ describe('token endpoint diagnostics', () => {
   })
 })
 
+async function mountPanel(session) {
+  const panel = new SiwcAccountController({
+    remote: { $mount: async () => async () => {} },
+    inject(_, mount) { return { dispose: mount({ remote: { siwcAccount: session } }) } },
+  })
+  onTestFinished(() => panel.dispose())
+  await panel.mounting
+  await panel.refresh()
+  return { panel, state: () => panel.inject().hooks.siwcAccount.getSnapshot() }
+}
+
 describe('sign-out and immediate sign-in', () => {
   it.each([200, 202, 400])('retains the registration and reports revocation after HTTP %i', async status => {
     const store = await signedInStore()
     const fetchFn = vi.fn(async () => new Response(null, { status }))
     const { session } = sessionFor(store, fetchFn)
     const start = vi.spyOn(session, 'startSignIn')
-    const panel = new SiwcAccountController({
-      remote: { $mount: async () => async () => {} },
-      inject(_, mount) { return { dispose: mount({ remote: { siwcAccount: session } }) } },
-    })
-    onTestFinished(() => panel.dispose())
-    await panel.mounting
-    await panel.refresh()
-    const state = () => panel.inject().hooks.siwcAccount.getSnapshot()
+    const { panel, state } = await mountPanel(session)
     expect(state().status.signedIn).toBe(true)
     await panel.signOut()
     expect(fetchFn).toHaveBeenCalledTimes(1)
@@ -187,5 +193,167 @@ describe('sign-out and immediate sign-in', () => {
     const { session } = sessionFor(store, vi.fn())
     await expect(session.startSignIn()).rejects.toMatchObject({ code: 'LOGIN_START_FAILED' })
     expect(hostId).not.toHaveBeenCalled()
+  })
+})
+
+describe('creating a new connection from the account panel', () => {
+  const nextId = 'oaiapp_new_fixture'
+  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const key = { ...publicKey.export({ format: 'jwk' }), kid: 'fixture' }
+
+  // A short-lived, local test identity exercises the real nonce, audience and signature checks.
+  function tokenResponse(url, options = {}) {
+    const encode = obj => Buffer.from(JSON.stringify(obj)).toString('base64url')
+    const head = encode({ kid: key.kid, alg: 'RS256' })
+    const body = encode({
+      iss: ISSUER, aud: nextId, nonce: new URL(url).searchParams.get('nonce'),
+      sub: 'test-user', exp: Math.floor(Date.now() / 1000) + 60,
+    })
+    const unsigned = head + '.' + body
+    return Response.json({
+      access_token: 'new-access', refresh_token: 'new-refresh', scope: 'chatgpt.tokens.use.direct',
+      id_token: unsigned + '.' + sign('RSA-SHA256', Buffer.from(unsigned), privateKey).toString('base64url'),
+      ...options,
+    })
+  }
+
+  it('requires confirmation, uses dynamic registration only for the new connection, and can cancel', async () => {
+    const store = await testStore()
+    const hostId = await store.hostId()
+    await store.saveRegistration({ client_id: clientId, ext_agent_host_id: hostId })
+    const { session } = sessionFor(store, vi.fn())
+    const { panel, state } = await mountPanel(session)
+    const launch = vi.spyOn(session, 'startNewSignIn')
+    panel.requestNewConnection()
+    panel.cancelNewConnection()
+    await panel.confirmNewConnection()
+    expect(launch).not.toHaveBeenCalled()
+    panel.requestNewConnection()
+    await panel.confirmNewConnection()
+    expect(launch).toHaveBeenCalledWith(clientId)
+    const url = new URL(state().status.attempt.authorizationUrl)
+    expect(url.searchParams.get('client_id')).toBe('dynamic_agent_client')
+    expect(url.searchParams.get('agent_name_hint')).toBe('Example')
+    expect(url.searchParams.get('ext_agent_host_id')).toBe(hostId)
+    await panel.cancel()
+    expect((await store.active()).client_id).toBe(clientId)
+    await panel.signIn()
+    expect(new URL(state().status.attempt.authorizationUrl).searchParams.get('client_id')).toBe(clientId)
+    await panel.cancel()
+  })
+
+  it('replaces a partial sign-in without trying to revoke a nonexistent old session', async () => {
+    const store = await testStore()
+    const hostId = await store.hostId()
+    await store.saveRegistration({ client_id: clientId, ext_agent_host_id: hostId })
+    let link
+    const fetchFn = vi.fn(async url => url === endpoints.jwksUri ? Response.json({ keys: [key] }) : tokenResponse(link))
+    const { session } = sessionFor(store, fetchFn)
+    const { panel, state } = await mountPanel(session)
+    panel.requestNewConnection()
+    await panel.confirmNewConnection()
+    link = state().status.attempt.authorizationUrl
+    await callbackPage(link, nextId)
+    await panel.refresh()
+    expect(state().status).toMatchObject({
+      signedIn: true, account: { clientId: nextId, planGranted: true },
+      attempt: { phase: 'succeeded', newConnection: true },
+    })
+    expect(state().status.attempt.previousSessionRevoked).toBeUndefined()
+    expect(await store.hostId()).toBe(hostId)
+    expect(fetchFn.mock.calls.some(([url]) => url === endpoints.revocationEndpoint)).toBe(false)
+  })
+
+  it('keeps a working session on cancellation and rejects a stale confirmation before opening a browser', async () => {
+    const store = await signedInStore()
+    const previous = await store.active()
+    const fetchFn = vi.fn()
+    const { session } = sessionFor(store, fetchFn)
+    await expect(session.startNewSignIn('stale')).rejects.toMatchObject({ cause: { code: 'CONNECTION_CHANGED' } })
+    const start = await session.startNewSignIn(clientId)
+    await expect(session.startNewSignIn(clientId)).rejects.toMatchObject({ code: 'LOGIN_IN_PROGRESS' })
+    await session.cancelSignIn(start.id)
+    expect(fetchFn).not.toHaveBeenCalled()
+    expect(await store.active()).toEqual(previous)
+  })
+
+  it.each([200, 400])('switches before revoking the old session and reports HTTP %i', async httpStatus => {
+    const store = await signedInStore()
+    const hostId = await store.hostId()
+    const unrelated = { ...(await store.active()), client_id: 'oaiapp_other', refresh_token: 'other-refresh' }
+    await store.saveSignIn(unrelated)
+    await store.setActive(clientId)
+    let link, whenRevoking
+    const fetchFn = vi.fn(async (url, init) => {
+      if (url === endpoints.jwksUri) return Response.json({ keys: [key] })
+      if (url === endpoints.tokenEndpoint) return tokenResponse(link)
+      if (url === endpoints.revocationEndpoint) {
+        whenRevoking = { doc: await store.readDocument(), form: Object.fromEntries(new URLSearchParams(init.body)) }
+        return new Response(null, { status: httpStatus })
+      }
+      throw new Error('unexpected request')
+    })
+    const { session, log } = sessionFor(store, fetchFn)
+    link = (await session.startNewSignIn(clientId)).authorizationUrl
+    await store.saveTokens(clientId, { access_token: 'rotated-access', refresh_token: 'rotated-refresh' })
+    const html = await callbackPage(link, nextId)
+    const status = await session.getStatus()
+    expect(status).toMatchObject({
+      signedIn: true, account: { clientId: nextId, registrationOnly: false, planGranted: true },
+      attempt: { phase: 'succeeded', newConnection: true, previousSessionRevoked: httpStatus === 200 },
+    })
+    expect(html).toContain(httpStatus === 200 ? '已确认结束旧会话' : '尚未确认结束旧会话')
+    const schema = SIWC_ACCOUNT_REMOTE.descriptors.find(d => d.method === 'getStatus').result.create()
+    expect(schema.parse(status).attempt.previousSessionRevoked).toBe(httpStatus === 200)
+    expect(whenRevoking.form).toEqual({ client_id: clientId, token_type_hint: 'refresh_token', token: 'rotated-refresh' })
+    expect(whenRevoking.doc.activeClientId).toBe(nextId)
+    expect(whenRevoking.doc.accounts[clientId].scopes).toEqual([])
+    for (const field of ['access_token', 'refresh_token', 'id_token']) {
+      expect(whenRevoking.doc.accounts[clientId]).not.toHaveProperty(field)
+    }
+    expect(await store.account(unrelated.client_id)).toEqual(unrelated)
+    expect(await store.active()).toMatchObject({ refresh_token: 'new-refresh', ext_agent_host_id: hostId })
+    expect(JSON.stringify([log.mock.calls, status, html])).not.toMatch(/rotated-refresh|new-refresh|new-access/)
+  })
+
+  it.each([
+    ['exchange', 'exchange', region],
+    ['no plan', 'verify', 'CONNECTION_PLAN_MISSING'],
+    ['no refresh token', 'verify', 'CONNECTION_INCOMPLETE'],
+    ['invalid identity', 'verify', 'INVALID_ID_TOKEN'],
+    ['same registration', 'callback', 'CONNECTION_EXISTS'],
+  ])('keeps the original session on %s', async (scenario, stage, code) => {
+    const store = await signedInStore()
+    const previous = await store.active()
+    let link
+    const fetchFn = vi.fn(async url => {
+      if (url === endpoints.jwksUri) return Response.json({ keys: [key] })
+      if (scenario === 'exchange') return Response.json(denied, { status: 403 })
+      if (scenario === 'no plan') return tokenResponse(link, { scope: 'openid profile email' })
+      if (scenario === 'no refresh token') return tokenResponse(link, { refresh_token: undefined })
+      return tokenResponse(link, { id_token: 'invalid' })
+    })
+    const { session } = sessionFor(store, fetchFn)
+    link = (await session.startNewSignIn(clientId)).authorizationUrl
+    await callbackPage(link, scenario === 'same registration' ? clientId : nextId)
+    expect((await session.getStatus()).attempt).toMatchObject({ phase: 'failed', stage, code })
+    expect(await store.active()).toEqual(previous)
+    expect(fetchFn.mock.calls.some(([url]) => url === endpoints.revocationEndpoint)).toBe(false)
+  })
+
+  it('does not revoke a different connection selected while the browser was open', async () => {
+    const store = await signedInStore()
+    const previous = await store.active()
+    let link
+    const fetchFn = vi.fn(async url => url === endpoints.jwksUri ? Response.json({ keys: [key] }) : tokenResponse(link))
+    const { session } = sessionFor(store, fetchFn)
+    link = (await session.startNewSignIn(clientId)).authorizationUrl
+    const other = { ...previous, client_id: 'oaiapp_other' }
+    await store.saveSignIn(other)
+    await callbackPage(link, nextId)
+    expect((await session.getStatus()).attempt.code).toBe('CONNECTION_CHANGED')
+    expect(await store.active()).toEqual(other)
+    expect(await store.account(clientId)).toEqual(previous)
+    expect(fetchFn.mock.calls.some(([url]) => url === endpoints.revocationEndpoint)).toBe(false)
   })
 })

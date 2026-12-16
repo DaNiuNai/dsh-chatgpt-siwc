@@ -18,10 +18,25 @@ export interface AccountState {
   messageKey?: ErrorMessageKey
   messageParams?: Record<string, string>
   confirmSignOut: boolean
+  /** The connection shown when the user opened the confirmation. */
+  confirmNewFor?: string
   /** Retain the last sign-out result across status polls until the next login. */
   signOutRevoked?: boolean
 }
-export interface AccountFace { hooks: { siwcAccount: SnapshotStore<AccountState> }; refresh(): void; refreshCatalog(): void; signIn(): void; completeSignIn(callbackUrl: string): void; cancel(): void; requestSignOut(): void; cancelSignOut(): void; signOut(): void }
+export interface AccountFace {
+  hooks: { siwcAccount: SnapshotStore<AccountState> }
+  refresh(): void
+  refreshCatalog(): void
+  signIn(): void
+  requestNewConnection(): void
+  cancelNewConnection(): void
+  confirmNewConnection(): void
+  completeSignIn(callbackUrl: string): void
+  cancel(): void
+  requestSignOut(): void
+  cancelSignOut(): void
+  signOut(): void
+}
 type Namespace = SiwcAccountRemote
 
 export class SiwcAccountController {
@@ -92,15 +107,27 @@ export class SiwcAccountController {
       if (!this.disposed && gen === this.generation) this.update({ busy: false, ...messageOf(error) })
     }
   }
-  signIn(): Promise<void> { return this.track(this.beginSignIn()) }
-  private async beginSignIn(): Promise<void> {
-    if (!this.remote || this.disposed) return
+  requestNewConnection(): void {
+    const { status, busy, loading } = this.store.getSnapshot()
+    if (busy || loading || !status?.account || status.attempt?.phase === 'waiting') return
+    this.update({ confirmNewFor: status.account.clientId, confirmSignOut: false })
+  }
+  cancelNewConnection(): void { this.update({ confirmNewFor: undefined }) }
+  confirmNewConnection(): Promise<void> { return this.track(this.beginSignIn('new')) }
+  signIn(): Promise<void> { return this.track(this.beginSignIn('reuse')) }
+  private async beginSignIn(mode: 'new' | 'reuse'): Promise<void> {
+    const { status, busy, loading, confirmNewFor } = this.store.getSnapshot()
+    if (!this.remote || this.disposed || busy || loading || status?.attempt?.phase === 'waiting') return
+    const clientId = status?.account?.clientId
+    if (mode === 'new' && (!clientId || confirmNewFor !== clientId)) return
     const gen = ++this.generation
     let popup: Window | null = null
     try { popup = window.open('about:blank', '_blank'); if (popup) popup.opener = null } catch { /* show link fallback */ }
-    this.update({ busy: true, signOutRevoked: undefined, message: undefined, messageKey: undefined, messageParams: undefined })
+    this.update({ busy: true, confirmNewFor: undefined, confirmSignOut: false, signOutRevoked: undefined, message: undefined, messageKey: undefined, messageParams: undefined })
     try {
-      const started = unwrap<{ id: string; authorizationUrl: string }>(await this.remote.startSignIn(this.store.getSnapshot().status?.account?.clientId))
+      const started = unwrap<{ id: string; authorizationUrl: string }>(mode === 'new'
+        ? await this.remote.startNewSignIn(clientId!)
+        : await this.remote.startSignIn(clientId))
       if (this.disposed || gen !== this.generation) {
         popup?.close()
         await this.remote.cancelSignIn(started.id)
@@ -133,7 +160,7 @@ export class SiwcAccountController {
     try { const status = unwrap<SiwcAccountStatus>(await this.remote.cancelSignIn(id)); if (!this.disposed && gen === this.generation) { this.ownedAttempt = undefined; this.update({ status, busy: false }) } }
     catch (error) { if (!this.disposed && gen === this.generation) this.update({ busy: false, ...messageOf(error) }) }
   }
-  requestSignOut(): void { this.update({ confirmSignOut: true }) }
+  requestSignOut(): void { this.update({ confirmSignOut: true, confirmNewFor: undefined }) }
   cancelSignOut(): void { this.update({ confirmSignOut: false }) }
   signOut(): Promise<void> { return this.track(this.disconnect()) }
   private async disconnect(): Promise<void> {
@@ -153,8 +180,23 @@ export class SiwcAccountController {
       if (!this.disposed && gen === this.generation) this.update({ busy: false, ...messageOf(error) })
     }
   }
-  inject(): AccountFace { return { hooks: { siwcAccount: this.store }, refresh: () => { void this.refresh() }, refreshCatalog: () => { void this.refreshCatalog() }, signIn: () => { void this.signIn() }, completeSignIn: (callbackUrl: string) => { void this.completeSignIn(callbackUrl) }, cancel: () => { void this.cancel() }, requestSignOut: () => this.requestSignOut(), cancelSignOut: () => this.cancelSignOut(), signOut: () => { void this.signOut() } } }
-dispose(): Promise<void> {
+  inject(): AccountFace {
+    return {
+      hooks: { siwcAccount: this.store },
+      refresh: () => { void this.refresh() },
+      refreshCatalog: () => { void this.refreshCatalog() },
+      signIn: () => { void this.signIn() },
+      requestNewConnection: () => this.requestNewConnection(),
+      cancelNewConnection: () => this.cancelNewConnection(),
+      confirmNewConnection: () => { void this.confirmNewConnection() },
+      completeSignIn: callbackUrl => { void this.completeSignIn(callbackUrl) },
+      cancel: () => { void this.cancel() },
+      requestSignOut: () => this.requestSignOut(),
+      cancelSignOut: () => this.cancelSignOut(),
+      signOut: () => { void this.signOut() },
+    }
+  }
+  dispose(): Promise<void> {
     if (this.disposal) return this.disposal
     this.disposed = true; this.generation++; clearInterval(this.timer)
     this.disposal = (async () => {

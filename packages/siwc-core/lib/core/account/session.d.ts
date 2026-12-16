@@ -25,6 +25,9 @@ export declare class SiwcAccountSession {
     getStatus(): Promise<SiwcAccountStatus>;
     refreshCatalog(): Promise<SiwcAccountStatus>;
     startSignIn(clientId?: string): Promise<SiwcSignInStart>;
+    /** Only a confirmed recovery action may bypass the saved registration. */
+    startNewSignIn(currentClientId: string): Promise<SiwcSignInStart>;
+    private beginSignIn;
     cancelSignIn(attemptId: string): Promise<SiwcAccountStatus>;
     signOut(): Promise<SiwcSignOutResult>;
     /** Token-free diagnostics (same report as `dsh-chatgpt-siwc doctor`). */

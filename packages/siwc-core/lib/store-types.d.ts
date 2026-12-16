@@ -126,6 +126,7 @@ export interface SiwcAccountsStore {
     saveRegistration(input: {
         client_id: string;
         ext_agent_host_id: string;
+        keepActive?: boolean;
     }): Promise<void>;
     saveTokens(clientId: string, tokens: TokenSet): Promise<AccountRecord>;
     clearTokens(clientId: string): Promise<void>;

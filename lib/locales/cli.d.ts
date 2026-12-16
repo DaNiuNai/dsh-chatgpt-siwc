@@ -9,9 +9,9 @@ import { type Dictionaries, type Locale, type MessageParams } from '#siwc-lib/i1
 export declare const cliEn: {
     readonly loginPlanGranted: "You can now choose a ChatGPT model in DSH.";
     readonly loginPlanNotGranted: "Check this app’s access and usage limit in ChatGPT settings.";
-    readonly firstSignIn: "ChatGPT registered this app on this device.";
+    readonly firstSignIn: "ChatGPT created a connection for DSH on this device.";
     readonly notSignedIn: "Run dsh-chatgpt-siwc login to sign in.";
-    readonly registrationOnly: "App registered. Sign-in is incomplete. Run login again with the same account file and omit --new to reuse this registration.";
+    readonly registrationOnly: "ChatGPT created a connection, but sign-in is incomplete. Run login again with the same account file. Use --new only for a separate connection.";
     readonly statusPlanGranted: "Plan access granted.";
     readonly statusPlanNotGranted: "Sign in again and allow this app to use your ChatGPT plan.";
     readonly signedOutRevoked: "Signed out. OpenAI ended this session.";

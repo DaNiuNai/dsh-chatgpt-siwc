@@ -89,6 +89,7 @@ export declare class AccountsStore implements SiwcAccountsStore {
     saveRegistration(input: {
         client_id: string;
         ext_agent_host_id: string;
+        keepActive?: boolean;
     }): Promise<void>;
     /**
      * Replace one account's token set after a refresh. The access token,

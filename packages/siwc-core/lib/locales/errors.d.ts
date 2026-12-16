@@ -47,6 +47,10 @@ export declare const errorEn: {
     readonly tokenGrantInvalid: "The authorization has expired or is invalid. Start sign-in again (HTTP {status}, {code}).";
     readonly tokenNoAccessToken: "ChatGPT didn’t send the access credentials. Sign in again.";
     readonly tokenNoIdToken: "ChatGPT didn’t send the information needed to verify your identity.";
+    readonly connectionChanged: "The selected connection changed. Refresh the account status before trying again.";
+    readonly connectionExists: "ChatGPT returned a connection already saved on this device. Check the account and try again.";
+    readonly connectionPlanMissing: "The new connection needs permission to use your ChatGPT plan. Your previous connection is unchanged.";
+    readonly connectionIncomplete: "The new connection could not be saved for later use. Your previous connection is unchanged.";
     readonly unknownAccount: "No local account matches app ID {clientId}. Check the ID or sign in again.";
     readonly clientIdMismatch: "This sign-in is for a different app. Start again from the plugin.";
     readonly registrationIncomplete: "ChatGPT didn’t return an app ID. Please try again.";

@@ -19,10 +19,12 @@ export declare const pageEn: {
     readonly planActiveBody: " Chats through this plugin count toward your ChatGPT plan limits.";
     readonly planMissing: "This app still needs permission to use your ChatGPT plan. Sign in again and allow plan access to start chatting.";
     readonly firstTimeHint: "Open Usage in ChatGPT settings to check your usage or set a limit for this app.";
+    readonly previousSessionRevoked: "DSH cleared the old credentials. OpenAI confirmed the previous session ended.";
+    readonly previousSessionUnconfirmed: "DSH cleared the old credentials, but OpenAI hasn’t confirmed the previous session ended. Check your login connections in ChatGPT settings.";
     readonly successClose: "You can close this tab and return to DeepSeek Harness.";
     readonly errorTitle: "Sign-in failed";
     readonly errorHeading: "Sign-in didn't complete";
-    readonly errorRetry: "Return to DeepSeek Harness to try again.";
+    readonly errorRetry: "Check the error and the connection on the device running DSH. Return to the ChatGPT account panel to try again with a new sign-in link.";
 };
 /** Every key the sign-in pages' dictionary carries. */
 export type PageMessageKey = keyof typeof pageEn;

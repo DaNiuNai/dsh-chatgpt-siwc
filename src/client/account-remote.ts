@@ -52,7 +52,9 @@ const attempt = () => z.object({
   authorizationUrl: z.string().optional(),
   error: z.string().optional(),
   code: z.string().optional(),
-  stage: z.enum(['listening', 'authorize', 'callback', 'registered', 'exchange', 'verify', 'save', 'done']).optional(),
+  stage: z.enum(['listening', 'authorize', 'callback', 'registered', 'exchange', 'verify', 'save', 'revoking', 'done']).optional(),
+  newConnection: z.boolean().optional(),
+  previousSessionRevoked: z.boolean().optional(),
 }).strict()
 const status = () => z.object({ signedIn: z.boolean(), account: identity().optional(), attempt: attempt().optional() }).strict()
 const start = () => z.object({ id: z.string(), authorizationUrl: z.string().url() }).strict()
@@ -67,6 +69,7 @@ export interface SiwcAccountRemote {
   getStatus(): Promise<RemoteResult<SiwcAccountStatus>>
   refreshCatalog(): Promise<RemoteResult<SiwcAccountStatus>>
   startSignIn(clientId?: string): Promise<RemoteResult<SiwcSignInStart>>
+  startNewSignIn(currentClientId: string): Promise<RemoteResult<SiwcSignInStart>>
   completeSignIn(attemptId: string, callbackUrl: string): Promise<RemoteResult<SiwcAccountStatus>>
   cancelSignIn(attemptId: string): Promise<RemoteResult<SiwcAccountStatus>>
   signOut(): Promise<RemoteResult<SiwcSignOutResult>>
@@ -76,6 +79,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'siwcAccount/getStatus': SiwcAccountRemote['getStatus']
     'siwcAccount/refreshCatalog': SiwcAccountRemote['refreshCatalog']
     'siwcAccount/startSignIn': SiwcAccountRemote['startSignIn']
+    'siwcAccount/startNewSignIn': SiwcAccountRemote['startNewSignIn']
     'siwcAccount/completeSignIn': SiwcAccountRemote['completeSignIn']
     'siwcAccount/cancelSignIn': SiwcAccountRemote['cancelSignIn']
     'siwcAccount/signOut': SiwcAccountRemote['signOut']
@@ -87,6 +91,7 @@ export const SIWC_ACCOUNT_REMOTE: TypertRemoteContribution = {
     descriptor('getStatus', [], status),
     descriptor('refreshCatalog', [], status),
     descriptor('startSignIn', [stringParameter('clientId', true)], start),
+    descriptor('startNewSignIn', [stringParameter('currentClientId')], start),
     descriptor('completeSignIn', [stringParameter('attemptId'), stringParameter('callbackUrl')], status),
     descriptor('cancelSignIn', [stringParameter('attemptId')], status),
     descriptor('signOut', [], signout),
