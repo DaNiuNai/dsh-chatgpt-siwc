@@ -2,10 +2,13 @@
 
 `dsh-chatgpt-siwc` 的所有重要变更。格式遵循
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)；版本遵循
-[语义化版本](https://semver.org/spec/v2.0.0.html)。
+[语义化版本](https://semver.org/spec/v2.0.0.html)。本仓库从 `1.0.0` 起独立编号。
+下方的 `2.3.1-local.2` 是独立编号前的本地版本，`2.3.0` 及更早的记录来自上游。
 
 ## 未发布
 
+- 插件版本从 `2.3.1-local.2` 调整为 `1.0.0`，保留原有插件标识、配置和账户数据路径。
+- 新增[手动打标签工作流](CONTRIBUTING.md#手动创建版本标签)，可在 GitHub Actions 输入版本号，为最新的 `main` 创建标签。
 - GPT-6.2 及后续版本默认把开头的静态系统提示放入首条 `developer` 消息，以便参与提示缓存。旧模型、未知模型和带非空 `options.system` 的单次请求保持原行为。切换前缀可能触发一次冷启动。
 - 新增「系统提示位置」设置 `instructionsPlacement`，可选 `auto`、`instructions` 或 `developer`。选择 `instructions` 可回退。
 - `prefixLog` 新增上次总输入、缓存差值、复用率、可选写入量与指令位置。回调的 `promptCacheKey` 改为摘要，线上请求中的会话键不变。
@@ -376,6 +379,6 @@
 - 详情面板打包修复（`meta.detail` 改为文件路径）。
 - 原生选择器为 GPT-6.1 Terra 显示了 Ultra。实时 Ultra 推理未测试。
 
-## v1.0.0 — 2026-11-08
+## v1.0.0 — 2026-11-08（上游）
 
 - 正式公开版。

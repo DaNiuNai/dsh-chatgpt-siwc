@@ -243,7 +243,7 @@ dsh plugin --profile web add github:DaNiuNai/dsh-chatgpt-siwc
 
 仓库已包含编译好的插件和 `siwc-core`，安装时无需本地构建。若出现 `spawn pnpm ENOENT`，请确保 DSH 能调用 `pnpm`。
 
-如需在 DSH 0.2 上回退到适配前的版本 [v2.3.1-local.1](https://github.com/DaNiuNai/dsh-chatgpt-siwc/tree/v2.3.1-local.1)，安装时使用 `github:DaNiuNai/dsh-chatgpt-siwc#v2.3.1-local.1`。
+本仓库从 `1.0.0` 起[独立维护版本号](CONTRIBUTING.md#版本管理)。如需在 DSH 0.2 上回退到独立编号前的 [v2.3.1-local.1](https://github.com/DaNiuNai/dsh-chatgpt-siwc/tree/v2.3.1-local.1)，安装时使用 `github:DaNiuNai/dsh-chatgpt-siwc#v2.3.1-local.1`。
 
 在本仓库中构建插件并运行兼容性测试。
 

@@ -27,6 +27,8 @@
 
 仓库已包含编译好的插件，安装时无需自行构建。请使用上面的完整地址。只填 `dsh-chatgpt-siwc` 会安装 [npm 上的上游版本](https://www.npmjs.com/package/dsh-chatgpt-siwc)。
 
+本仓库从 `1.0.0` 起独立编号，保留此前的功能和配置。默认安装 `main` 分支的最新提交。如需固定版本，请从[标签列表](https://github.com/DaNiuNai/dsh-chatgpt-siwc/tags)选取已有标签，在安装地址末尾加上 `#标签名`。
+
 <details>
 <summary>兼容版本、命令行安装和回退</summary>
 
@@ -40,7 +42,7 @@ dsh plugin --profile web add github:DaNiuNai/dsh-chatgpt-siwc
 
 如果出现 `spawn pnpm ENOENT`，请检查 DSH 能否运行 `pnpm`。
 
-在 DSH 0.2 上如需回退到 [v2.3.1-local.1](https://github.com/DaNiuNai/dsh-chatgpt-siwc/tree/v2.3.1-local.1)，安装时填入 `github:DaNiuNai/dsh-chatgpt-siwc#v2.3.1-local.1`。
+在 DSH 0.2 上如需回退到独立编号前的 [v2.3.1-local.1](https://github.com/DaNiuNai/dsh-chatgpt-siwc/tree/v2.3.1-local.1)，安装时填入 `github:DaNiuNai/dsh-chatgpt-siwc#v2.3.1-local.1`。
 
 </details>
 

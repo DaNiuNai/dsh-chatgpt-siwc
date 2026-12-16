@@ -30,6 +30,29 @@ npm test           # 先构建，再运行 vitest
 - [**`siwc-core`**](SIWC-CORE.md)（`packages/siwc-core`）是可移植引擎。
   请保持核心独立，避免导入主机 SDK 或 `node:*` 模块。
 
+## 版本管理
+
+本仓库从 `1.0.0` 起独立采用[语义化版本](https://semver.org/lang/zh-CN/)，与上游和 DSH 宿主分开编号。
+根目录 `package.json` 的 `version` 记录插件版本，Git 标签在版本号前加 `v`。
+私有包 `siwc-core` 保留自己的版本，`engines.dsh` 单独声明兼容的宿主版本。
+
+| 变更 | 从 1.0.0 开始的示例 |
+| --- | --- |
+| 向后兼容的修复 | `1.0.1` |
+| 向后兼容的新功能 | `1.1.0` |
+| 破坏现有配置或公开接口的变更 | `2.0.0` |
+| 新功能的预发布版本 | `1.1.0-beta.1`、`1.1.0-rc.1` |
+
+### 手动创建版本标签
+
+1. 确认测试已通过，源码、两个 `lib/` 目录和[更新日志](CHANGELOG.md)均已提交到 `main`。
+2. 打开 [Actions → 为 main 创建版本标签](https://github.com/DaNiuNai/dsh-chatgpt-siwc/actions/workflows/tag-main.yml)，点击 **Run workflow**，分支保持 `main`。
+3. 输入版本号，例如 `1.0.0` 或 `v1.0.0`，再点击 **Run workflow**。成功后可在运行摘要中查看标签和提交。
+
+工作流始终检出运行时最新的 `main`。如果版本不同，它会先提交根目录 `package.json` 的版本变更，再给新提交打标签。
+如果版本相同，它会直接给当前提交打标签。工作流将分支和标签一起推送，保留所有已有标签。
+若推送时 `main` 已有新提交，请先核对新内容再重新运行。此操作不会创建 GitHub Release 或发布到 npm。
+
 ## 修改线上协议
 
 核心线上协议构建器（`siwc-core`）通过“不发送”来落实套餐用量契约。不要向请求

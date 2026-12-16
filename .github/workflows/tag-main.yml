@@ -1,0 +1,66 @@
+name: 为 main 创建版本标签
+run-name: 为 main 创建版本标签 · ${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 版本号（如 1.0.0、v1.1.0 或 1.1.0-rc.1）
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tag-main
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出最新的 main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/main
+
+      - name: 同步插件版本并创建标签
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          version="${INPUT_VERSION#v}"
+
+          # SemVer 的数字段和纯数字预发布标识符不能有前导零。
+          number='(0|[1-9][0-9]*)'
+          identifier="($number|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)"
+          core="$number\.$number\.$number"
+          prerelease="(-$identifier(\.$identifier)*)?"
+          build='(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?'
+          if [[ ! "$version" =~ ^${core}${prerelease}${build}$ ]]; then
+            echo "::error::请输入有效的语义化版本号，如 1.0.0 或 1.1.0-rc.1。"
+            exit 1
+          fi
+
+          tag="v$version"
+          existing=$(git ls-remote --refs origin "refs/tags/$tag")
+          if [[ -n "$existing" ]]; then
+            echo "::error::标签 $tag 已存在，请选择新版本。"
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          current=$(node -p "require('./package.json').version")
+          if [[ "$current" != "$version" ]]; then
+            npm pkg set "version=$version" --workspaces=false --ignore-scripts
+            git commit -m "更新插件版本至 $version" -- package.json
+          fi
+
+          git tag -a "$tag" -m "$tag" HEAD
+          # 若 main 已前进或标签被占用，整次推送一起失败。
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/$tag:refs/tags/$tag"
+          echo "已创建 [$tag]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$tag)，对应提交 $(git rev-parse HEAD)。" >> "$GITHUB_STEP_SUMMARY"
