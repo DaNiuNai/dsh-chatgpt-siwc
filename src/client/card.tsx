@@ -11,7 +11,7 @@
 import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { useEffect, useRef, useState } from 'react'
-import { MANAGE_USAGE_URL, RESPONSES_EFFORTS } from 'siwc-core/constants'
+import { MANAGE_USAGE_URL, RESPONSES_EFFORTS } from '#siwc-lib/constants'
 import type { SiwcCardActions } from './card-form.ts'
 import { SERVICE_TIER_OPTIONS, type SiwcCardFace, type SiwcCardState } from './controller.ts'
 import { errorLocaleKey, type SiwcCardLocaleKey } from './locales.ts'
@@ -23,7 +23,7 @@ export type SiwcCardProps =
   & InjectFace<SiwcCardFace>
 
 /** The card's copy reader, narrowed to this card's keys (`{name}` params interpolated by the host). */
-import { matchErrorMessage } from 'siwc-core/locales/errors'
+import { matchErrorMessage } from '#siwc-lib/locales/errors'
 
 type T = (key: SiwcCardLocaleKey, params?: Record<string, unknown>) => string
 
@@ -518,7 +518,7 @@ function formatBucketSummary(t: T, bucket: { usedPercent?: number; windowMinutes
   return parts.join(' · ') || '—'
 }
 
-function UsageWindowPanel({ t, window: win }: { t: T; window: NonNullable<NonNullable<import('siwc-core/account-types').SiwcAccountStatus['account']>['usageWindow']> }) {
+function UsageWindowPanel({ t, window: win }: { t: T; window: NonNullable<NonNullable<import('#siwc-lib/account-types').SiwcAccountStatus['account']>['usageWindow']> }) {
   const headerEntries = Object.entries(win.headers)
   return (
     <div className="siwc-usage-window">

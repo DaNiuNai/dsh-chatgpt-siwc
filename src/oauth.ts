@@ -49,14 +49,14 @@ import {
   REFRESH_SKEW_MS,
   RESOURCE,
   RESPONSES_EFFORTS,
-} from 'siwc-core/constants'
-import { SiwcError, describeSubscriptionError, requiresReauthentication } from 'siwc-core/errors'
+} from '#siwc-lib/constants'
+import { SiwcError, describeSubscriptionError, requiresReauthentication } from '#siwc-lib/errors'
 import { verifyIdToken } from './jwt.ts'
 import { errorPage, pageLocale, successPage, waitingPage } from './pages.ts'
-import type { Locale } from 'siwc-core/i18n'
+import type { Locale } from '#siwc-lib/i18n'
 import { applyTokens, clearTokenFields, isSignedIn, planGranted } from './store.ts'
 import type { AccountRecord, CatalogModel, CatalogServiceTier, TokenSet, SiwcAccountsStore } from './store.ts'
-import type { SiwcEndpoints, SiwcOverrides, LoginReporter, LoginOptions, LoginResult } from 'siwc-core/oauth-types'
+import type { SiwcEndpoints, SiwcOverrides, LoginReporter, LoginOptions, LoginResult } from '#siwc-lib/oauth-types'
 
 let discoveryCache: { endpoints: SiwcEndpoints; fetchedAt: number } | undefined
 const DISCOVERY_TTL_MS = 60 * 60 * 1000
@@ -333,7 +333,7 @@ export async function login(options: LoginOptions): Promise<LoginResult> {
     ...(existing === undefined ? {} : { existing }),
   }
 
-  const mark = (stage: import('siwc-core/account-types').SiwcLoginStage): void => { try { reporter?.stage?.(stage) } catch { /* progress only */ } }
+  const mark = (stage: import('#siwc-lib/account-types').SiwcLoginStage): void => { try { reporter?.stage?.(stage) } catch { /* progress only */ } }
   mark('listening')
   const callback = await startCallbackServer(pending, reporter)
   pending.redirectUri = `http://127.0.0.1:${callback.port}${CALLBACK_PATH}`
@@ -867,7 +867,7 @@ export async function logout(
 
 /** One model entry from the account's live catalog. */
 export type { CatalogModel, CatalogServiceTier } from './store.ts'
-export type { SiwcEndpoints, SiwcOverrides, LoginReporter, LoginOptions, LoginResult } from 'siwc-core/oauth-types'
+export type { SiwcEndpoints, SiwcOverrides, LoginReporter, LoginOptions, LoginResult } from '#siwc-lib/oauth-types'
 
 export function modelCatalogEndpoint(base = API_BASE_URL): string {
   return tokenApiUrl(base || API_BASE_URL, '/models')

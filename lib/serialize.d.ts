@@ -43,10 +43,10 @@
  * @module dsh-chatgpt-siwc/serialize
  */
 import type { GenerateOptions, ModelModality } from '@deepseek-ai/dsh-llm';
-import type { ResponsesRequest } from 'siwc-core/core/wire/request';
+import type { ResponsesRequest } from '#siwc-lib/core/wire/request';
 import type { PreparedImage } from './images.ts';
-export { EFFORT_MAP, promptCacheKey, replayKey } from 'siwc-core/core/wire/request';
-export type { ResponsesInputItem, ResponsesRequest } from 'siwc-core/core/wire/request';
+export { EFFORT_MAP, promptCacheKey, replayKey } from '#siwc-lib/core/wire/request';
+export type { ResponsesInputItem, ResponsesRequest } from '#siwc-lib/core/wire/request';
 /** Adapter-private replay data for one response (see ReplayEnvelope). */
 export interface SiwcReplayResponse {
     v: 1;

@@ -21,11 +21,11 @@ import { randomUUID } from 'node:crypto'
 import { readFile, stat, mkdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { dshVaultPlatform, type VaultPlatform } from './platform-dsh.ts'
-import { HTTP_TIMEOUT_MS, ISSUER } from 'siwc-core/constants'
+import { HTTP_TIMEOUT_MS, ISSUER } from '#siwc-lib/constants'
 
-import { SiwcError } from 'siwc-core/errors'
-import type { SafeCatalogModel, UsageTotals, UsageWindowBucket, UsageWindowSnapshot } from 'siwc-core/account-types'
-import type { AccountRecord, AccountsDocument, TokenSet, CatalogModel, SiwcAccountsStore } from 'siwc-core/store-types'
+import { SiwcError } from '#siwc-lib/errors'
+import type { SafeCatalogModel, UsageTotals, UsageWindowBucket, UsageWindowSnapshot } from '#siwc-lib/account-types'
+import type { AccountRecord, AccountsDocument, TokenSet, CatalogModel, SiwcAccountsStore } from '#siwc-lib/store-types'
 
 const FILE_MODE = 0o600
 const DIR_MODE = 0o700
@@ -60,8 +60,8 @@ export function parseScopes(scope: string | undefined): string[] {
   return scope === undefined ? [] : scope.split(/\s+/u).filter(part => part.length > 0)
 }
 
-export type { SafeCatalogModel, UsageTotals, UsageWindowBucket, UsageWindowSnapshot } from 'siwc-core/account-types'
-export type { AccountRecord, AccountsDocument, TokenSet, CatalogModel, CatalogServiceTier, SiwcAccountsStore } from 'siwc-core/store-types'
+export type { SafeCatalogModel, UsageTotals, UsageWindowBucket, UsageWindowSnapshot } from '#siwc-lib/account-types'
+export type { AccountRecord, AccountsDocument, TokenSet, CatalogModel, CatalogServiceTier, SiwcAccountsStore } from '#siwc-lib/store-types'
 
 export class AccountsStore implements SiwcAccountsStore {
   constructor(readonly path: string = defaultStorePath(), readonly platform: VaultPlatform = dshVaultPlatform) {}

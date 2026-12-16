@@ -9,8 +9,8 @@
  *
  * @module dsh-chatgpt-siwc/discover
  */
-import type { Locale } from 'siwc-core/i18n';
-import type { CatalogModel, SiwcAccountsStore } from 'siwc-core/store-types';
+import type { Locale } from '#siwc-lib/i18n';
+import type { CatalogModel, SiwcAccountsStore } from '#siwc-lib/store-types';
 /** Canonical DSH tool name for inspecting this plugin and its models. */
 export declare const SIWC_DISCOVERY_TOOL_NAME = "siwc_discover";
 /** Inspection scope accepted by `discoverSiwc` and `siwc_discover`. */

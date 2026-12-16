@@ -10,11 +10,11 @@
  * @module dsh-chatgpt-siwc/discover
  */
 
-import { filterVisibleCatalogModels, mergeCatalogModels } from 'siwc-core/catalog'
-import { DEFAULT_AGENT_NAME_HINT, PREFERRED_CALLBACK_PORT } from 'siwc-core/constants'
-import { SiwcError } from 'siwc-core/errors'
-import type { Locale } from 'siwc-core/i18n'
-import type { CatalogModel, SiwcAccountsStore } from 'siwc-core/store-types'
+import { filterVisibleCatalogModels, mergeCatalogModels } from '#siwc-lib/catalog'
+import { DEFAULT_AGENT_NAME_HINT, PREFERRED_CALLBACK_PORT } from '#siwc-lib/constants'
+import { SiwcError } from '#siwc-lib/errors'
+import type { Locale } from '#siwc-lib/i18n'
+import type { CatalogModel, SiwcAccountsStore } from '#siwc-lib/store-types'
 import { doctorReport, loadedIdentity } from './doctor.ts'
 import { ensureAccessToken, fetchModels, modelCatalogEndpoint } from './oauth.ts'
 import { AccountsStore, isSignedIn, planGranted } from './store.ts'

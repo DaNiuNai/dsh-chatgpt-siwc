@@ -1,7 +1,7 @@
 /** Package-owned typed Remote contract for the token-free account panel. */
 import { z } from 'zod'
 import type { RemoteResult, TypertRemoteContribution, TypertRemoteNamespace, TypertRemoteNamespaceMap } from '@deepseek-ai/dsh-typert-protocol'
-import type { SiwcAccountStatus, SiwcSignInStart, SiwcSignOutResult } from 'siwc-core/account-types'
+import type { SiwcAccountStatus, SiwcSignInStart, SiwcSignOutResult } from '#siwc-lib/account-types'
 
 const usage = () => z.object({
   requests: z.number(),

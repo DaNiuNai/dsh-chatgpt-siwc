@@ -11,7 +11,7 @@
  * @module dsh-chatgpt-siwc/client/locales
  */
 
-import { errorEn, errorZh, type ErrorMessageKey } from 'siwc-core/locales/errors'
+import { errorEn, errorZh, type ErrorMessageKey } from '#siwc-lib/locales/errors'
 
 /** The card dictionary key an error message key renders under. */
 export type SiwcErrorLocaleKey = `err${Capitalize<ErrorMessageKey>}`

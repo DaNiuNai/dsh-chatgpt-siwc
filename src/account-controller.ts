@@ -13,13 +13,13 @@ import type { Context } from '@deepseek-ai/cordis'
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import type { LoginOptions, LoginResult } from './oauth.ts'
 import { deliverLoopbackCallback, ensureAccessToken, fetchModels, login, logout, manualCallbackUrl, modelCatalogEndpoint } from './oauth.ts'
-import { SiwcError } from 'siwc-core/errors'
-import type { SiwcAccountStatus, SiwcSignInStart, SiwcSignOutResult } from 'siwc-core/account-types'
-import { mergeCatalogModels } from 'siwc-core/catalog'
+import { SiwcError } from '#siwc-lib/errors'
+import type { SiwcAccountStatus, SiwcSignInStart, SiwcSignOutResult } from '#siwc-lib/account-types'
+import { mergeCatalogModels } from '#siwc-lib/catalog'
 import { doctorReport } from './doctor.ts'
 import { AccountsStore, isSignedIn, planGranted } from './store.ts'
 import type { CatalogModel, SiwcAccountsStore } from './store.ts'
-import { SiwcAccountSession } from 'siwc-core/core/account/session'
+import { SiwcAccountSession } from '#siwc-lib/core/account/session'
 
 export interface SiwcAccountControllerOptions {
   store: () => AccountsStore

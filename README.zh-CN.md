@@ -5,16 +5,25 @@
 <h1>dsh-chatgpt-siwc</h1>
 <h3>在 DeepSeek Harness 里用你自己的 ChatGPT 套餐，走官方 Sign in with ChatGPT 路线</h3>
 
-[![npm 版本](https://img.shields.io/npm/v/dsh-chatgpt-siwc?style=for-the-badge)](https://www.npmjs.com/package/dsh-chatgpt-siwc)
-[![许可](https://img.shields.io/npm/l/dsh-chatgpt-siwc?style=for-the-badge)](LICENSE)
+[![许可](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%5E22.19.0%20%7C%7C%20%3E%3D24.0.0-339933?style=for-the-badge&logo=node.js&logoColor=white)](package.json)
 [![DSH](https://img.shields.io/badge/DSH-%3E%3D0.2.2--rc.1%20%3C0.3.0-4D6BFE?style=for-the-badge)](package.json)
 [![测试](https://img.shields.io/badge/测试-672%20通过-2EA043?style=for-the-badge)](tests)
 [![提示缓存](https://img.shields.io/badge/提示缓存-96.8%25%20实测-555555?style=for-the-badge)](#缓存实测)
 
-[![Wiki](https://img.shields.io/badge/文档-Wiki-0969DA)](https://github.com/calisweetleaf/dsh-siwc-native/wiki/Home-zh-CN) [![GitHub 仓库](https://img.shields.io/badge/source-GitHub-181717?logo=github)](https://github.com/calisweetleaf/dsh-siwc-native) [![XERJ 语料库贡献者](https://img.shields.io/badge/XERJ语料库-贡献者-8A2BE2)](https://hub.xerj.org/contributors/calisweetleaf)
+[![Wiki](https://img.shields.io/badge/文档-Wiki-0969DA)](https://github.com/calisweetleaf/dsh-siwc-native/wiki/Home-zh-CN) [![GitHub 仓库](https://img.shields.io/badge/source-GitHub-181717?logo=github)](https://github.com/DaNiuNai/dsh-chatgpt-siwc) [![XERJ 语料库贡献者](https://img.shields.io/badge/XERJ语料库-贡献者-8A2BE2)](https://hub.xerj.org/contributors/calisweetleaf)
 
 </div>
+
+**从 GitHub 安装**
+
+在 DSH 中打开「插件」→「添加插件」，粘贴下面这行，点击「安装」。
+
+```text
+github:DaNiuNai/dsh-chatgpt-siwc
+```
+
+启用插件，按提示重启 DSH。打开插件卡片，点击「使用 ChatGPT 登录」并授权套餐访问。
 
 ## 为什么走这条路线
 
@@ -59,20 +68,15 @@ turn 4    model -> gpt-6.2-sol         4,207 in        0 cached   cold
 
 ## 安装
 
-本节把插件装进 DSH。你需要 Node `^22.19.0 || >=24.0.0` 和 DeepSeek Harness `>=0.2.2-rc.1 <0.3.0`。
+需要 Node.js `^22.19.0 || >=24.0.0` 和 DSH `>=0.2.2-rc.1 <0.3.0`。请使用上方的 GitHub 地址。只输入 `dsh-chatgpt-siwc` 会安装 npm 上的[上游版本](https://www.npmjs.com/package/dsh-chatgpt-siwc)。
 
-**从 Web 客户端：** 进入插件页，按包名、Git URL、tarball 或本地路径安装，按 DSH 提示重启，打开插件卡片，然后点击 **Sign in with ChatGPT**。
-
-**从终端**（profile 必须写在 pnpm 参数之前）：
+也可以在终端把本仓库的版本安装到 `web` 配置中。
 
 ```bash
-dsh plugin --profile web add dsh-chatgpt-siwc              # 从 npm 安装
-dsh plugin --profile web add ./dsh-chatgpt-siwc-2.2.0.tgz  # 从打包好的 tarball 安装
-dsh plugin --profile web why dsh-chatgpt-siwc              # 查看链接关系与解析到的版本
-dsh web --dump-config                                      # 确认 siwc-dsh-core 路由配置
+dsh plugin --profile web add github:DaNiuNai/dsh-chatgpt-siwc
 ```
 
-请安装 npm 包或打包好的 tarball，而不是源码目录：发布的 `lib/` 在宿主上无需构建，私有的 `siwc-core` 引擎通过 `bundleDependencies` 随 tarball 一起分发。`dsh plugin` 会调用 `pnpm`，如果报 `spawn pnpm ENOENT`，用 `corepack enable pnpm` 启用即可。Node 模块路径上其他位置残留的旧副本可能遮蔽新安装的这一份；插件启动时会记录 `dsh-chatgpt-siwc <version> loaded from <path>`，`dsh-chatgpt-siwc doctor` 也会打印同样的信息，每次安装后都请核对。
+仓库已包含编译好的插件和 `siwc-core`，安装时无需本地构建。若出现 `spawn pnpm ENOENT`，请确保 DSH 能调用 `pnpm`。
 
 <details>
 <summary>Bundle 补丁与开发安装</summary>
@@ -88,7 +92,7 @@ Bundle 补丁（`cordis.patch.yml`，在 `package.json` 中以 `dsh.bundle.patch
         agentNameHint: DSH SIWC
 ```
 
-从源码开发：
+上游项目的源码开发流程如下。
 
 ```bash
 git clone https://github.com/calisweetleaf/dsh-siwc-native.git
@@ -179,7 +183,7 @@ dsh-chatgpt-siwc help
 
 ## 状态
 
-本节说明目前哪些可用、哪些还不行。2.3.0 版本是当前 npm `latest` 上的正式发布版本（`v2.3.0`），上方的 npm 徽章显示的是实际已发布的版本。
+本仓库的版本号见 [package.json](package.json)。
 
 可用：SIWC 登录、按 slug 合并的模型发现（离线时回退到缓存目录）、按模型门控的表面图片输入（`input_image` `data:` URL）、按模型的推理力度、`contextBudget` 与 `modelOverrides` 钳制、带 **Cache Hit %**、缓存目录表和被动用量窗口读数的设置卡片，以及上文实测的提示缓存。
 

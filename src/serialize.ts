@@ -46,16 +46,16 @@
 import { LlmError, fileHandleText, offloadedImageText, requestImageHandleText, textOnlyImageText } from '@deepseek-ai/dsh-llm'
 import type { ContentBlock, GenerateOptions, Message, ModelModality } from '@deepseek-ai/dsh-llm'
 import { createHash } from 'node:crypto'
-import { SiwcError } from 'siwc-core/errors'
-import { setHasher } from 'siwc-core/hasher'
-import { buildResponsesRequest } from 'siwc-core/core/wire/request'
-import type { ResponsesRequest } from 'siwc-core/core/wire/request'
-import type { SiwcAssistantPart, SiwcInputPart, SiwcItem, SiwcRequest, SiwcReplayRecord } from 'siwc-core/core/ir'
+import { SiwcError } from '#siwc-lib/errors'
+import { setHasher } from '#siwc-lib/hasher'
+import { buildResponsesRequest } from '#siwc-lib/core/wire/request'
+import type { ResponsesRequest } from '#siwc-lib/core/wire/request'
+import type { SiwcAssistantPart, SiwcInputPart, SiwcItem, SiwcRequest, SiwcReplayRecord } from '#siwc-lib/core/ir'
 import type { PreparedImage } from './images.ts'
 import { SERIALIZABLE_INPUT_MODALITIES as RAW_SERIALIZABLE_INPUT_MODALITIES } from './modalities.ts'
 
-export { EFFORT_MAP, promptCacheKey, replayKey } from 'siwc-core/core/wire/request'
-export type { ResponsesInputItem, ResponsesRequest } from 'siwc-core/core/wire/request'
+export { EFFORT_MAP, promptCacheKey, replayKey } from '#siwc-lib/core/wire/request'
+export type { ResponsesInputItem, ResponsesRequest } from '#siwc-lib/core/wire/request'
 
 // M10: the Node build injects the platform hasher. The core wire builder ships a
 // byte-identical pure-TS SHA-256 default for portable runtimes; here the host swaps

@@ -6,7 +6,7 @@
  * @module dsh-chatgpt-siwc/locales/pages
  */
 
-import type { Dictionaries } from 'siwc-core/i18n'
+import type { Dictionaries } from '#siwc-lib/i18n'
 
 export const pageEn = {
   titleSuffix: 'DeepSeek Harness',

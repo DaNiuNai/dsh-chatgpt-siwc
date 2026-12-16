@@ -25,6 +25,9 @@
   ],
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
+  "imports": {
+    "#siwc-lib/*": "./packages/siwc-core/lib/*.js"
+  },
   "bin": {
     "dsh-chatgpt-siwc": "lib/bin.js"
   },
@@ -47,6 +50,9 @@
   },
   "files": [
     "lib",
+    "packages/siwc-core/lib",
+    "packages/siwc-core/package.json",
+    "packages/siwc-core/LICENSE",
     "!lib/probe.js",
     "!lib/probe.d.ts",
     "!lib/probe.js.map",
@@ -70,7 +76,6 @@
   "scripts": {
     "build:core": "node node_modules/typescript/bin/tsc -p packages/siwc-core/tsconfig.build.json",
     "build": "npm run build:core && node node_modules/typescript/bin/tsc -p tsconfig.build.json && node scripts/build-client.mjs && node --input-type=module -e \"import { chmodSync } from 'node:fs'; chmodSync('lib/bin.js', 0o755)\"",
-    "prepack": "npm run build",
     "typecheck": "npm run build:core && node node_modules/typescript/bin/tsc --noEmit && node node_modules/typescript/bin/tsc -p tsconfig.client.json --noEmit",
     "test": "npm run build && node node_modules/vitest/vitest.mjs run"
   },
@@ -92,13 +97,9 @@
     }
   },
   "dependencies": {
-    "siwc-core": "0.0.0",
     "eventsource-parser": "^4.1.0",
     "zod": "^4.6.7"
   },
-  "bundleDependencies": [
-    "siwc-core"
-  ],
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.1",
     "@deepseek-ai/dsh-atomic-write": ">=0.2.2-rc.1 <0.3.0",
@@ -145,12 +146,12 @@
     "node": "^22.19.0 || >=24.0.0",
     "dsh": ">=0.2.2-rc.1 <0.3.0"
   },
-  "homepage": "https://github.com/calisweetleaf/dsh-siwc-native#readme",
+  "homepage": "https://github.com/DaNiuNai/dsh-chatgpt-siwc#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/calisweetleaf/dsh-siwc-native.git"
+    "url": "git+https://github.com/DaNiuNai/dsh-chatgpt-siwc.git"
   },
   "bugs": {
-    "url": "https://github.com/calisweetleaf/dsh-siwc-native/issues"
+    "url": "https://github.com/DaNiuNai/dsh-chatgpt-siwc/issues"
   }
 }

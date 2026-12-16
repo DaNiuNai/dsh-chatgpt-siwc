@@ -22,10 +22,10 @@
  * @module dsh-chatgpt-siwc/bin
  */
 
-import { filterVisibleCatalogModels, mergeCatalogModels } from 'siwc-core/catalog'
-import { DEFAULT_AGENT_NAME_HINT } from 'siwc-core/constants'
-import { localizeError, SiwcError } from 'siwc-core/errors'
-import type { Locale } from 'siwc-core/i18n'
+import { filterVisibleCatalogModels, mergeCatalogModels } from '#siwc-lib/catalog'
+import { DEFAULT_AGENT_NAME_HINT } from '#siwc-lib/constants'
+import { localizeError, SiwcError } from '#siwc-lib/errors'
+import type { Locale } from '#siwc-lib/i18n'
 import { cliText, localizeReporterLine, resolveCliLanguage, usageLines } from './locales/cli.ts'
 import { ensureAccessToken, fetchModels, login, logout, modelCatalogEndpoint } from './oauth.ts'
 import type { LoginReporter } from './oauth.ts'

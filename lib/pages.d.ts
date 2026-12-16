@@ -15,8 +15,8 @@
  *
  * @module dsh-chatgpt-siwc/pages
  */
-import { type Locale } from 'siwc-core/i18n';
-export type { Locale } from 'siwc-core/i18n';
+import { type Locale } from '#siwc-lib/i18n';
+export type { Locale } from '#siwc-lib/i18n';
 /**
  * The page locale for a loopback request.
  * @param acceptLanguage - `request.headers['accept-language']`.

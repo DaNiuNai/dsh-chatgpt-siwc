@@ -32,11 +32,11 @@ import type {
 } from '@deepseek-ai/dsh-llm'
 import { SiwcAccountController } from './account-controller.ts'
 import { ChatGptSiwcAdapter, derivedInputModalities, PROVIDER_DISPLAY_NAME } from './adapter.ts'
-import { filterVisibleCatalogModels, resolveEffectiveContextWindow } from 'siwc-core/catalog'
+import { filterVisibleCatalogModels, resolveEffectiveContextWindow } from '#siwc-lib/catalog'
 import type { ModelOverride } from './adapter.ts'
 import { assertTokenApiBase } from './api-origin.ts'
-import { DEFAULT_AGENT_NAME_HINT } from 'siwc-core/constants'
-import { SiwcError } from 'siwc-core/errors'
+import { DEFAULT_AGENT_NAME_HINT } from '#siwc-lib/constants'
+import { SiwcError } from '#siwc-lib/errors'
 import { EFFORT_MAP } from './serialize.ts'
 import { AccountsStore } from './store.ts'
 import { loadedIdentity } from './doctor.ts'
@@ -371,8 +371,8 @@ export type { AccountRecord, AccountsDocument, TokenSet, UsageTotals } from './s
 export { EFFORT_MAP, serializeRequest } from './serialize.ts'
 export type { ResponsesInputItem, ResponsesRequest } from './serialize.ts'
 
-export { ThinkingSmoother } from 'siwc-core/thinking'
-export type { ThinkingEvent, ThinkingSmootherOptions, ThinkingState, ThinkingStep, ThinkingView } from 'siwc-core/thinking'
+export { ThinkingSmoother } from '#siwc-lib/thinking'
+export type { ThinkingEvent, ThinkingSmootherOptions, ThinkingState, ThinkingStep, ThinkingView } from '#siwc-lib/thinking'
 
 
 
@@ -390,7 +390,7 @@ export {
   isSubscriptionError,
   isUsageLimitError,
   SiwcError,
-} from 'siwc-core/errors'
+} from '#siwc-lib/errors'
 
 export { API_ORIGIN, assertTokenApiBase } from './api-origin.ts'
 
@@ -400,7 +400,7 @@ export {
   ISSUER,
   MANAGE_USAGE_URL,
   PLAN_SCOPE,
-} from 'siwc-core/constants'
+} from '#siwc-lib/constants'
 
 export { SiwcAccountController } from './account-controller.ts'
 export { doctorReport, loadedIdentity } from './doctor.ts'
@@ -422,9 +422,9 @@ export type {
 } from './discover.ts'
 
 
-export { localizeError, localizeMessage } from 'siwc-core/errors'
+export { localizeError, localizeMessage } from '#siwc-lib/errors'
 export { pageLocale } from './pages.ts'
-export type { Locale } from 'siwc-core/i18n'
+export type { Locale } from '#siwc-lib/i18n'
 
 export type { SiwcAccountControllerOptions } from './account-controller.ts'
-export type { SiwcLoginStage, SiwcAccountIdentity, SiwcAccountAttempt, SiwcAccountStatus, SiwcSignInStart, SiwcSignOutResult } from 'siwc-core/account-types'
+export type { SiwcLoginStage, SiwcAccountIdentity, SiwcAccountAttempt, SiwcAccountStatus, SiwcSignInStart, SiwcSignOutResult } from '#siwc-lib/account-types'

@@ -27,9 +27,9 @@
  *
  * @module dsh-chatgpt-siwc/oauth
  */
-import { PLAN_SCOPE } from 'siwc-core/constants';
+import { PLAN_SCOPE } from '#siwc-lib/constants';
 import type { AccountRecord, CatalogModel, SiwcAccountsStore } from './store.ts';
-import type { SiwcEndpoints, SiwcOverrides, LoginReporter, LoginOptions, LoginResult } from 'siwc-core/oauth-types';
+import type { SiwcEndpoints, SiwcOverrides, LoginReporter, LoginOptions, LoginResult } from '#siwc-lib/oauth-types';
 /** Resolve the live endpoints from the discovery document (cached), falling back to the documented values. */
 export declare function discoverEndpoints(overrides?: SiwcOverrides): Promise<SiwcEndpoints>;
 /** Open an https URL in the desktop browser; failures are reported, never fatal. */
@@ -143,7 +143,7 @@ export declare function logout(store: SiwcAccountsStore, options?: {
 }>;
 /** One model entry from the account's live catalog. */
 export type { CatalogModel, CatalogServiceTier } from './store.ts';
-export type { SiwcEndpoints, SiwcOverrides, LoginReporter, LoginOptions, LoginResult } from 'siwc-core/oauth-types';
+export type { SiwcEndpoints, SiwcOverrides, LoginReporter, LoginOptions, LoginResult } from '#siwc-lib/oauth-types';
 export declare function modelCatalogEndpoint(base?: string): string;
 /** One catalog fetch: the parsed picker rows plus the revalidation facts. */
 export interface CatalogFetch {

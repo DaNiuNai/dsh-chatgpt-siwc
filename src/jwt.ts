@@ -10,7 +10,7 @@
 
 import { createPublicKey, verify as cryptoVerify } from 'node:crypto'
 import type { JsonWebKey } from 'node:crypto'
-import { SiwcError } from 'siwc-core/errors'
+import { SiwcError } from '#siwc-lib/errors'
 
 interface Jwk extends JsonWebKey {
   kid?: string

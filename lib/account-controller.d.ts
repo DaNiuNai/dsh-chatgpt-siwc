@@ -1,7 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis';
 import { TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol';
 import type { LoginOptions, LoginResult } from './oauth.ts';
-import type { SiwcAccountStatus, SiwcSignInStart, SiwcSignOutResult } from 'siwc-core/account-types';
+import type { SiwcAccountStatus, SiwcSignInStart, SiwcSignOutResult } from '#siwc-lib/account-types';
 import { AccountsStore } from './store.ts';
 import type { CatalogModel, SiwcAccountsStore } from './store.ts';
 export interface SiwcAccountControllerOptions {

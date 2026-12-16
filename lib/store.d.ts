@@ -17,8 +17,8 @@
  * @module dsh-chatgpt-siwc/store
  */
 import { type VaultPlatform } from './platform-dsh.ts';
-import type { UsageWindowSnapshot } from 'siwc-core/account-types';
-import type { AccountRecord, AccountsDocument, TokenSet, CatalogModel, SiwcAccountsStore } from 'siwc-core/store-types';
+import type { UsageWindowSnapshot } from '#siwc-lib/account-types';
+import type { AccountRecord, AccountsDocument, TokenSet, CatalogModel, SiwcAccountsStore } from '#siwc-lib/store-types';
 /**
  * How long a writer waits for the accounts-file lock. The longest legitimate
  * hold is a refresh: one token-endpoint round trip plus ID-token re-verification
@@ -29,8 +29,8 @@ export declare const STORE_LOCK_WAIT_MS: number;
 export declare function defaultStorePath(): string;
 /** Split a space-separated scope string into a list. */
 export declare function parseScopes(scope: string | undefined): string[];
-export type { SafeCatalogModel, UsageTotals, UsageWindowBucket, UsageWindowSnapshot } from 'siwc-core/account-types';
-export type { AccountRecord, AccountsDocument, TokenSet, CatalogModel, CatalogServiceTier, SiwcAccountsStore } from 'siwc-core/store-types';
+export type { SafeCatalogModel, UsageTotals, UsageWindowBucket, UsageWindowSnapshot } from '#siwc-lib/account-types';
+export type { AccountRecord, AccountsDocument, TokenSet, CatalogModel, CatalogServiceTier, SiwcAccountsStore } from '#siwc-lib/store-types';
 export declare class AccountsStore implements SiwcAccountsStore {
     readonly path: string;
     readonly platform: VaultPlatform;

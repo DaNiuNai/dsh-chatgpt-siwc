@@ -5,16 +5,25 @@ English | [简体中文](README.zh-CN.md)
 <h1>dsh-chatgpt-siwc</h1>
 <h3>Your own ChatGPT plan inside DeepSeek Harness, over the official Sign in with ChatGPT route</h3>
 
-[![npm version](https://img.shields.io/npm/v/dsh-chatgpt-siwc?style=for-the-badge)](https://www.npmjs.com/package/dsh-chatgpt-siwc)
-[![License](https://img.shields.io/npm/l/dsh-chatgpt-siwc?style=for-the-badge)](LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%5E22.19.0%20%7C%7C%20%3E%3D24.0.0-339933?style=for-the-badge&logo=node.js&logoColor=white)](package.json)
 [![DSH](https://img.shields.io/badge/DSH-%3E%3D0.2.2--rc.1%20%3C0.3.0-4D6BFE?style=for-the-badge)](package.json)
 [![Tests](https://img.shields.io/badge/tests-672%20passing-2EA043?style=for-the-badge)](tests)
 [![Prompt cache](https://img.shields.io/badge/prompt%20cache-96.8%25%20measured-555555?style=for-the-badge)](#cache-evidence)
 
-[![Wiki](https://img.shields.io/badge/docs-Wiki-0969DA)](https://github.com/calisweetleaf/dsh-siwc-native/wiki) [![GitHub repository](https://img.shields.io/badge/source-GitHub-181717?logo=github)](https://github.com/calisweetleaf/dsh-siwc-native) [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/calisweetleaf/badge.svg)](https://hub.xerj.org/contributors/calisweetleaf)
+[![Wiki](https://img.shields.io/badge/docs-Wiki-0969DA)](https://github.com/calisweetleaf/dsh-siwc-native/wiki) [![GitHub repository](https://img.shields.io/badge/source-GitHub-181717?logo=github)](https://github.com/DaNiuNai/dsh-chatgpt-siwc) [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/calisweetleaf/badge.svg)](https://hub.xerj.org/contributors/calisweetleaf)
 
 </div>
+
+**Install from GitHub**
+
+In DSH, open **Plugins → Add plugin**, paste the line below, and select **Install**.
+
+```text
+github:DaNiuNai/dsh-chatgpt-siwc
+```
+
+Enable the plugin and restart DSH if prompted. Open the plugin card and select **Sign in with ChatGPT** to authorize plan access.
 
 ## Why this route
 
@@ -59,20 +68,15 @@ Nothing from catalog metadata, `serviceTier`, `contextBudget`, `modelOverrides`,
 
 ## Install
 
-This section gets the plugin into DSH. You need Node `^22.19.0 || >=24.0.0` and DeepSeek Harness `>=0.2.2-rc.1 <0.3.0`.
+Requires Node.js `^22.19.0 || >=24.0.0` and DSH `>=0.2.2-rc.1 <0.3.0`. Use the GitHub address above. Entering only `dsh-chatgpt-siwc` installs the [upstream npm package](https://www.npmjs.com/package/dsh-chatgpt-siwc).
 
-**From the web client:** Plugins, install by package name, Git URL, tarball, or local path, restart when DSH asks, open the plugin's card, then **Sign in with ChatGPT**.
-
-**From a terminal** (the profile must come before the pnpm arguments):
+You can also install this fork into the `web` profile from a terminal.
 
 ```bash
-dsh plugin --profile web add dsh-chatgpt-siwc              # from npm
-dsh plugin --profile web add ./dsh-chatgpt-siwc-2.2.0.tgz  # from a packed tarball
-dsh plugin --profile web why dsh-chatgpt-siwc              # inspect linkage and resolved version
-dsh web --dump-config                                      # confirm the siwc-dsh-core route config
+dsh plugin --profile web add github:DaNiuNai/dsh-chatgpt-siwc
 ```
 
-Install the npm package or a packed tarball, not a source directory: the published `lib/` needs no build step on the host, and the private `siwc-core` engine ships inside the tarball through `bundleDependencies`. `dsh plugin` runs `pnpm`, so if it fails with `spawn pnpm ENOENT`, enable it with `corepack enable pnpm`. A stale copy of this package elsewhere on Node's module path can shadow the installed one; the plugin logs `dsh-chatgpt-siwc <version> loaded from <path>` at startup, and `dsh-chatgpt-siwc doctor` prints the same, so check it after every install.
+This repository includes the compiled plugin and `siwc-core`. No local build is required. If you see `spawn pnpm ENOENT`, make sure DSH can run `pnpm`.
 
 <details>
 <summary>Bundle patch and development install</summary>
@@ -88,7 +92,7 @@ The bundle patch (`cordis.patch.yml`, referenced from `package.json` as `dsh.bun
         agentNameHint: DSH SIWC
 ```
 
-Working from source:
+The following development commands apply to the upstream repository.
 
 ```bash
 git clone https://github.com/calisweetleaf/dsh-siwc-native.git
@@ -179,7 +183,7 @@ The tests cover everything verifiable without an account, using injected fakes r
 
 ## Status
 
-This section says what works today and what does not yet. Version 2.3.0 is the current release on npm `latest` (`v2.3.0`), and the npm badge above shows what is live.
+Check [package.json](package.json) for the version of this fork.
 
 Working: SIWC sign-in, merge-per-slug model discovery with offline fallback to the cached catalog, per-model surface image input (`input_image` `data:` URLs), per-model efforts, `contextBudget` and `modelOverrides` clamping, the settings card with **Cache Hit %**, the cached catalog table, and the passive usage-window readout, and the prompt cache measured above.
 
