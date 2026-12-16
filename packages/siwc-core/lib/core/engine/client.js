@@ -13,7 +13,7 @@
  *
  * @module siwc-core/core/engine/client
  */
-import { describeSubscriptionError, isSubscriptionError, isUsageLimitError } from "../../errors.js";
+import { describeSubscriptionError, errorText, isSubscriptionError, isUsageLimitError } from "../../errors.js";
 import { filterVisibleCatalogModels, mergeCatalogModels, resolveEffectiveContextWindow } from "../../catalog.js";
 import { CATALOG_TTL_MS, RESPONSES_EFFORTS } from "../../constants.js";
 /** Parse a Retry-After header (delta-seconds or HTTP-date) into a positive millisecond delay. */
@@ -189,22 +189,22 @@ export class SiwcClient {
         }
         const detail = [code, message].filter(part => part !== undefined && part.length > 0).join(' ');
         if (this.host.isContextWindowExceeded(detail)) {
-            return { message: message || 'the request exceeded the model context window', code: this.host.contextWindowExceededCode, status, ...idFact };
+            return { message: message || errorText('contextExceeded', 'en'), code: this.host.contextWindowExceededCode, status, ...idFact };
         }
         if (this.host.isQuotaExceeded(detail)) {
-            return { message: message || 'the account quota or balance is exhausted', code: this.host.quotaExceededCode, status, ...idFact };
+            return { message: message || errorText('quotaExceeded', 'en'), code: this.host.quotaExceededCode, status, ...idFact };
         }
         if (status === 401) {
-            return { message: 'the ChatGPT plan token was refused. Run `dsh-chatgpt-siwc login` to sign in again.', code: 'AUTH', status: 401, ...idFact };
+            return { message: errorText('planTokenRefused', 'en'), code: 'AUTH', status: 401, ...idFact };
         }
         if (status === 429) {
             const retryAfter = retryAfterMs(response.headers.get('retry-after'));
-            return { message: message || 'rate limited by the provider', code: 'RATE_LIMIT', status: 429, ...idFact, ...(retryAfter !== undefined ? { retryAfterMs: retryAfter } : {}) };
+            return { message: message || errorText('providerRateLimited', 'en'), code: 'RATE_LIMIT', status: 429, ...idFact, ...(retryAfter !== undefined ? { retryAfterMs: retryAfter } : {}) };
         }
         // 5xx and 408 are retryable server failures the host routes on SERVER;
         // other unclassified statuses keep the canonical HTTP_<status> form (F1).
         const genericCode = status >= 500 || status === 408 ? 'SERVER' : `HTTP_${status}`;
-        return { message: message || `the provider answered HTTP ${status}`, code: genericCode, status, ...idFact };
+        return { message: message || errorText('providerHttp', 'en', { status }), code: genericCode, status, ...idFact };
     }
 }
 //# sourceMappingURL=client.js.map

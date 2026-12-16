@@ -84,7 +84,6 @@ export function errorText(key: ErrorMessageKey, locale: Locale, params?: Message
  * text (e.g. provider-supplied detail) is returned unchanged.
  */
 export function localizeMessage(text: string, locale: Locale): string {
-  if (locale === 'en') return text
   const found = matchErrorMessage(text)
   return found === undefined ? text : errorText(found.key, locale, found.params)
 }

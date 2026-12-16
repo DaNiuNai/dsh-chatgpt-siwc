@@ -7,33 +7,25 @@
  */
 import { type Dictionaries, type Locale, type MessageParams } from '#siwc-lib/i18n';
 export declare const cliEn: {
-    readonly loginPlanGranted: "plan usage: granted — this account can serve model calls.";
-    readonly loginPlanNotGranted: "plan usage: NOT granted — identity only. Check plan access for this app in ChatGPT settings.";
-    readonly firstSignIn: "first sign-in: this installation is now registered with ChatGPT.";
-    readonly notSignedIn: "not signed in. Run: dsh-chatgpt-siwc login";
-    readonly statusPlanGranted: "plan usage: granted";
-    readonly statusPlanNotGranted: "plan usage: not granted";
-    readonly signedOutRevoked: "signed out; the session was revoked at OpenAI.";
-    readonly signedOutRevokedEmail: "signed out ({email}); the session was revoked at OpenAI.";
-    readonly signedOutLocal: "signed out locally; the revocation at OpenAI could not be confirmed — you can disconnect the app in ChatGPT settings.";
-    readonly usage: "usage: dsh-chatgpt-siwc <login|status|models|logout|doctor|discover> [options]";
-    readonly usageLogin: "  login   [--name <agent name>] [--client-id <oaiapp_…>] [--new] [--no-browser] [--store <path>]";
-    readonly usageDoctor: "  doctor  [--store <path>]   token-free JSON: loaded package, store path, registrations, lock, callback port";
-    readonly usageDiscover: "  discover [--refresh] [--json] [--store <path>]  token-free summary/JSON: plugin, readiness, and models";
-    readonly usageStatus: "  status  [--store <path>]";
-    readonly usageModels: "  models  [--store <path>]";
-    readonly usageLogout: "  logout  [--purge] [--store <path>]";
-    readonly usageLang: "  --lang <zh|en>  output language (default: from LC_ALL / LC_MESSAGES / LANG)";
-    readonly badLang: "--lang expects zh or en, got \"{value}\"";
-    readonly discoverPlugin: "plugin: {name}@{version} (provider: {provider})";
-    readonly discoverAuth: "auth: signedIn={signedIn}, planGranted={planGranted}, accounts={count}";
-    readonly discoverModels: "models: {count} (source: {source})";
-    readonly discoverStore: "store: {path}";
-    readonly discoverCallback: "callback port {port}: {state}";
-    readonly discoverPortFree: "free";
-    readonly discoverPortBusy: "busy";
-    readonly discoverYes: "yes";
-    readonly discoverNo: "no";
+    readonly loginPlanGranted: "You can now choose a ChatGPT model in DSH.";
+    readonly loginPlanNotGranted: "Check this app’s access and usage limit in ChatGPT settings.";
+    readonly firstSignIn: "ChatGPT registered this app on this device.";
+    readonly notSignedIn: "Run dsh-chatgpt-siwc login to sign in.";
+    readonly statusPlanGranted: "Plan access granted.";
+    readonly statusPlanNotGranted: "Sign in again and allow this app to use your ChatGPT plan.";
+    readonly signedOutRevoked: "Signed out. OpenAI ended this session.";
+    readonly signedOutRevokedEmail: "Signed out of {email}. OpenAI ended this session.";
+    readonly signedOutLocal: "Signed out on this device. OpenAI hasn’t confirmed sign-out. You can disconnect the app in ChatGPT settings.";
+    readonly usage: "dsh-chatgpt-siwc <command> [options]";
+    readonly usageLogin: "  login     [--name <app name>] [--client-id <oaiapp_…>] [--new] [--no-browser] [--store <path>]\n            Sign in and allow access to your ChatGPT plan.";
+    readonly usageDoctor: "  doctor    [--store <path>]  Check the installation, account file and sign-in port. Prints JSON without tokens.";
+    readonly usageDiscover: "  discover  [--refresh] [--json] [--store <path>]  Check sign-in and models. Use --refresh to update the list.";
+    readonly usageStatus: "  status    [--store <path>]  Check your account and plan access.";
+    readonly usageModels: "  models    [--store <path>]  Update and list models and reasoning levels.";
+    readonly usageLogout: "  logout    [--purge] [--store <path>]  Sign out. Add --purge to remove the local account record too.";
+    readonly usageLang: "  --lang <zh|en>  Choose Chinese or English. Defaults to the system language.";
+    readonly badLang: "“{value}” is not supported. Use --lang zh or --lang en.";
+    readonly discoverStore: "Account file · {path}";
 };
 /** Every key the CLI's own dictionary carries. */
 export type CliMessageKey = keyof typeof cliEn;
@@ -46,13 +38,13 @@ export declare const cliMessages: Dictionaries<CliMessageKey>;
  * notably the authorization URL itself — is printed unchanged.
  */
 export declare const reporterEn: {
-    readonly openThisUrl: "Sign in with ChatGPT: open this URL in your browser if it does not open automatically:";
-    readonly refuseNonHttps: "dsh-chatgpt-siwc: refusing to open a non-https URL";
-    readonly listening: "Listening for the ChatGPT callback on 127.0.0.1 (path {path}).";
+    readonly openThisUrl: "If the sign-in page doesn’t open, open this link in your browser.";
+    readonly refuseNonHttps: "Can’t open the sign-in link. It must use HTTPS.";
+    readonly listening: "Waiting for ChatGPT to confirm sign-in on this device (127.0.0.1, path {path}).";
     readonly signedIn: "Signed in.";
     readonly signedInAs: "Signed in as {email}.";
-    readonly planGranted: "ChatGPT plan usage: granted. Eligible requests will draw on your plan.";
-    readonly planNotGranted: "ChatGPT plan usage: NOT granted — identity only. Re-run sign-in and approve plan usage to run models.";
+    readonly planGranted: "Plan access granted. Chats count toward your ChatGPT plan limits.";
+    readonly planNotGranted: "You’re signed in. To start chatting, sign in again and allow plan access.";
 };
 /** Every recognized sign-in progress line. */
 export type ReporterLineKey = keyof typeof reporterEn;

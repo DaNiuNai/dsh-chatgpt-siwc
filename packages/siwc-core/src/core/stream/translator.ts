@@ -150,7 +150,7 @@ export class ResponsesTranslator {
       this.sawToolCall = true
     }
     if (st.kind === 'tool-call' && (!st.callId || !st.name)) {
-      this.terminal = new SiwcError('the provider returned a function call without its call_id or name', 'MALFORMED_TOOL_CALL')
+      this.terminal = new SiwcError('ChatGPT sent a tool request without an ID or name. Please try again.', 'MALFORMED_TOOL_CALL')
       return []
     }
     const events: SiwcEvent[] = []
@@ -269,7 +269,7 @@ export class ResponsesTranslator {
       const completedOutput = payload.response?.output
       if (Array.isArray(completedOutput) && completedOutput.length === 0 && this.blocks.size === 0) {
         // A degenerate completion: explicit empty output and no streamed blocks.
-        this.terminal = new SiwcError('the provider completed with no content blocks', 'EMPTY_RESPONSE')
+        this.terminal = new SiwcError('ChatGPT returned an empty reply. Please try again.', 'EMPTY_RESPONSE')
         return events
       }
       if (payload.response?.usage) events.push({ type: 'usage', usage: rawUsage(payload.response.usage) })
@@ -288,11 +288,11 @@ export class ResponsesTranslator {
         events.push({ type: 'finish', reason: 'max-tokens', ...(replay !== undefined ? { replay } : {}) })
         return events
       }
-      this.terminal = new SiwcError(`the response was incomplete (${payload.response?.incomplete_details?.reason ?? 'unknown reason'})`, 'INCOMPLETE')
+      this.terminal = new SiwcError(`ChatGPT stopped before finishing the reply (${payload.response?.incomplete_details?.reason ?? 'unknown reason'})`, 'INCOMPLETE')
       return events
     }
     case 'response.cancelled': {
-      this.terminal = new SiwcError('the provider cancelled the response', 'RESPONSE_CANCELLED')
+      this.terminal = new SiwcError('ChatGPT cancelled the reply.', 'RESPONSE_CANCELLED')
       return []
     }
     case 'response.failed': {
@@ -313,7 +313,7 @@ export class ResponsesTranslator {
   /** Close the stream: a missing terminal event is a PROVIDER_ERROR the host throws. */
   end(): SiwcEvent[] {
     if (this.finished || this.terminal !== undefined) return []
-    this.terminal = new SiwcError('the Responses stream ended without a terminal event', 'PROVIDER_ERROR')
+    this.terminal = SiwcError.fromKey('streamNoTerminal', 'PROVIDER_ERROR')
     return []
   }
 }

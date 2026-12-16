@@ -1,17 +1,30 @@
-## Sign in with ChatGPT
+## Use ChatGPT in DeepSeek Harness
 
-This plugin adds a **siwc-dsh-core** model provider (configurable via `provider`) that draws on your own ChatGPT plan through OpenAI's official Sign in with ChatGPT flow and the public Responses API.
+You need a ChatGPT Plus or Pro account that allows plan access in other apps. Chats count toward your plan limits.
 
-1. Open this plugin's card and choose **Sign in with ChatGPT**.
-2. Approve the app and **ChatGPT plan** access in the browser.
-3. Return here: the card shows *Connected*, displays your cached model catalog and local cache hit rate, and the model picker lists ChatGPT models.
+1. Under **ChatGPT account**, select **Sign in with ChatGPT**.
+2. In your browser, sign in and allow the plugin to use your ChatGPT plan.
+3. Return to the plugin. When you see **Plan access granted**, choose a model in DeepSeek Harness and start chatting.
 
-If the browser cannot reach this host's loopback callback (for example, DSH runs on another machine or the local callback page will not load), copy the sign-in URL from the waiting card, open it in any browser, approve access, then paste the full callback URL from the browser address bar back into the card and choose **Complete sign-in**. The host hands that callback to the original loopback listener, which still performs the full state and PKCE checks.
+If you only see **Signed in**, select **Sign in again** and allow plan access. If the model list is empty, select **Refresh models**.
 
-You can configure `serviceTier` (`default` omits `service_tier`; `priority` requests Fast tier when disclosed by the model and may consume plan usage faster), `contextBudget` (clamped to each model's catalog context window), `includeHiddenModels`, and per-model `modelOverrides` directly on the card.
+### Did the page fail to load after approval?
 
-Your sign-in stays on this computer (an owner-only file in the Harness home). Tokens are sent only to `api.openai.com`. Requests count toward your ChatGPT plan limits; review or disconnect the app any time in ChatGPT settings.
+Sign-in may need one more step if the browser and DeepSeek Harness are on different devices.
 
-If sign-in stops, the card shows the step it stopped at. `dsh-chatgpt-siwc doctor` and `dsh-chatgpt-siwc discover` print token-free diagnostics (and when DSH's `tools` service is mounted, the `siwc_discover` tool exposes the same token-free status and model catalog).
+1. If you haven’t approved access yet, select **Copy sign-in link**, open the link in your browser, and approve access.
+2. Copy the full address starting with `http://127.0.0.1:` from the address bar, even if the page says it can’t connect.
+3. Paste it into **Address after approval** in the plugin and select **Complete sign-in**. Keep this address private. It contains a temporary sign-in code.
 
-Measured live DSH sessions reach a **96.8–98%** prompt-cache hit rate (98% at 10,353,568 tokens; 96.8% at 17,641,483 tokens, i.e. 17,071,616 cached of 17,641,483), while switching `serviceTier` or `model` mid-session incurs a cold cache on the switched turn. Surface user images are sent as `input_image` `data:` URLs to models whose catalog discloses image input (text placeholder otherwise); files and tool-result attachments remain text-projected. Live Ultra inference has not been tested. Not affiliated with or endorsed by OpenAI or DeepSeek.
+### Usage and settings
+
+- Select **Manage plan usage** to check your limits and set a limit for this app in ChatGPT. The plugin tracks usage on this device.
+- **Fast** mode requests faster replies on supported models. Speed may stay the same and you may use up your plan allowance sooner.
+- You can limit context length, show hidden chat models, or add reasoning levels for models that don’t list them. Select **Save settings** to apply your changes.
+- Only models that support images can see pictures you attach directly. Other models receive a text placeholder. Files and attachments in tool results also appear as text.
+
+You sign in on OpenAI’s website. The plugin saves sign-in details on the device running DeepSeek Harness and sends model requests directly to `api.openai.com` by default. You can sign out at any time or disconnect the app in ChatGPT settings.
+
+If sign-in fails, check the step and error code on the plugin page. Run `dsh-chatgpt-siwc doctor` to check the installation or `dsh-chatgpt-siwc discover` to check sign-in and models. Neither command prints access tokens.
+
+This community plugin is independent of OpenAI and DeepSeek. Neither company endorses it.

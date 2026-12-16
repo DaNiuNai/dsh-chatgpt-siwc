@@ -67,8 +67,6 @@ export function errorText(key, locale, params) {
  * text (e.g. provider-supplied detail) is returned unchanged.
  */
 export function localizeMessage(text, locale) {
-    if (locale === 'en')
-        return text;
     const found = matchErrorMessage(text);
     return found === undefined ? text : errorText(found.key, locale, found.params);
 }

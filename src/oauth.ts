@@ -53,7 +53,8 @@ import {
 import { SiwcError, describeSubscriptionError, requiresReauthentication } from '#siwc-lib/errors'
 import { verifyIdToken } from './jwt.ts'
 import { errorPage, pageLocale, successPage, waitingPage } from './pages.ts'
-import type { Locale } from '#siwc-lib/i18n'
+import { formatMessage, type Locale } from '#siwc-lib/i18n'
+import { reporterEn } from './locales/cli.ts'
 import { applyTokens, clearTokenFields, isSignedIn, planGranted } from './store.ts'
 import type { AccountRecord, CatalogModel, CatalogServiceTier, TokenSet, SiwcAccountsStore } from './store.ts'
 import type { SiwcEndpoints, SiwcOverrides, LoginReporter, LoginOptions, LoginResult } from '#siwc-lib/oauth-types'
@@ -136,7 +137,7 @@ function timedFetch(fetchFn: typeof fetch, signal?: AbortSignal, timeoutMs = HTT
 /** Open an https URL in the desktop browser; failures are reported, never fatal. */
 export function openUrlInBrowser(url: string, reporter?: LoginReporter): void {
   if (!url.startsWith('https://')) {
-    reporter?.line('dsh-chatgpt-siwc: refusing to open a non-https URL')
+    reporter?.line(reporterEn.refuseNonHttps)
     return
   }
   if (reporter?.openUrl !== undefined) {
@@ -339,7 +340,7 @@ export async function login(options: LoginOptions): Promise<LoginResult> {
   pending.redirectUri = `http://127.0.0.1:${callback.port}${CALLBACK_PATH}`
   const authorizeUrl = buildAuthorizeUrl({ endpoints, pending, hostId, agentNameHint: options.agentNameHint })
 
-  reporter?.line('Sign in with ChatGPT: open this URL in your browser if it does not open automatically:')
+  reporter?.line(reporterEn.openThisUrl)
   // Reauthorization URLs can contain the stored ID token as an optional
   // id_token_hint. Keep that credential in the browser handoff only.
   const printableUrl = new URL(authorizeUrl)
@@ -441,10 +442,8 @@ export async function login(options: LoginOptions): Promise<LoginResult> {
       plan,
       firstTime,
     })
-    reporter?.line(`Signed in${record.email !== undefined ? ` as ${record.email}` : ''}.`)
-    reporter?.line(plan
-      ? 'ChatGPT plan usage: granted. Eligible requests will draw on your plan.'
-      : 'ChatGPT plan usage: NOT granted — identity only. Re-run sign-in and approve plan usage to run models.')
+    reporter?.line(record.email === undefined ? reporterEn.signedIn : formatMessage(reporterEn.signedInAs, { email: record.email }))
+    reporter?.line(plan ? reporterEn.planGranted : reporterEn.planNotGranted)
     return { account: record, planGranted: plan, firstRegistration: existing === undefined }
   } finally {
     callback.close()
@@ -637,7 +636,7 @@ function startCallbackServer(pending: PendingAttempt, reporter?: LoginReporter):
       }
     })
     server.listen(PREFERRED_CALLBACK_PORT, '127.0.0.1', onListen)
-    reporter?.line(`Listening for the ChatGPT callback on 127.0.0.1 (path ${CALLBACK_PATH}).`)
+    reporter?.line(formatMessage(reporterEn.listening, { path: CALLBACK_PATH }))
   })
 }
 

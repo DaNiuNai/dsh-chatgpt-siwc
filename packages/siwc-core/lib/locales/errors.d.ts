@@ -1,99 +1,101 @@
 /**
- * Human error text, English and Simplified Chinese. The machine-readable
- * error `code` never appears here and is never translated.
- *
- * The English side is also the recognition table: modules that mint errors
- * in English (OAuth, JWT, config, adapter) keep doing so, and
- * `matchErrorMessage` recovers the key and parameters from that English text,
- * so a Chinese reader gets Chinese without those modules changing. Every
- * English template here therefore reproduces its source string exactly;
- * `tests/i18n.test.ts` pins that.
- *
- * Imported by both the server and the browser card — keep it free of Node APIs.
- *
- * @module dsh-chatgpt-siwc/locales/errors
+ * User-facing errors shared by the browser, sign-in pages and CLI.
+ * Machine codes stay separate. Keep this module free of Node APIs.
  */
 import { type Dictionaries } from '../i18n.ts';
 export declare const errorEn: {
-    readonly controlPlaneTimeout: "ChatGPT connection timed out. Check your network and retry; the saved account was not changed.";
-    readonly storeLocked: "The account store is busy or has an orphan writer lock. Stop every DSH and SIWC process, confirm the lock owner is no longer running, then remove only the adjacent .lock file and retry. Never delete or share the account file.";
-    readonly planUsageLimitExceeded: "ChatGPT plan usage limit reached for this app or for your plan. Review the applicable limit under Manage usage: {url}";
-    readonly planUsageUnavailable: "ChatGPT plan usage is temporarily unavailable for this account. Check your plan status under Manage usage: {url}";
-    readonly planNotEntitled: "This ChatGPT account is not eligible for plan usage in third-party apps (Plus or Pro required). Identity sign-in alone does not grant model usage.";
-    readonly planNotGranted: "ChatGPT plan usage was not granted at sign-in. Sign in again and approve plan usage on the consent screen.";
-    readonly planRefused: "ChatGPT plan usage was refused ({code}). Review your plan and this app's limit under Manage usage: {url}";
-    readonly planRefusedWithDetail: "ChatGPT plan usage was refused ({code}). Review your plan and this app's limit under Manage usage: {url} Provider detail: {detail}";
-    readonly planRequestFailed: "ChatGPT plan request failed.";
-    readonly planTokenRefused: "the ChatGPT plan token was refused. Run `dsh-chatgpt-siwc login` to sign in again.";
-    readonly planNotGrantedForApp: "this ChatGPT account is signed in, but plan usage was not granted for this app. Check the app's plan access and per-app cap in ChatGPT settings (Manage usage), then sign in again.";
-    readonly notSignedIn: "Not signed in with ChatGPT. Run `dsh-chatgpt-siwc login` or `/chatgpt login` first.";
-    readonly signInMissing: "ChatGPT sign-in is missing or no longer valid. Run `dsh-chatgpt-siwc login` (or sign in from the harness settings) and try again.";
-    readonly sessionExpired: "ChatGPT session expired or was disconnected. Sign in again.";
-    readonly noRefreshToken: "no refresh token stored; sign in again";
-    readonly loginInProgress: "a ChatGPT sign-in is already in progress";
-    readonly loginInProgressShort: "A sign-in is already in progress.";
-    readonly loginCouldNotStart: "ChatGPT sign-in could not start";
-    readonly signOutStillInProgress: "ChatGPT sign-out is still in progress";
-    readonly signOutAlreadyInProgress: "ChatGPT sign-out is already in progress";
-    readonly accountRequestFailed: "Account request failed. Try again.";
-    readonly manualCallbackInvalid: "Paste the full callback URL from the browser address bar after signing in. It must be the 127.0.0.1 callback URL for this sign-in attempt.";
-    readonly manualCallbackFailed: "Could not deliver the pasted callback URL to the local sign-in listener. Check the URL and try again, or restart sign-in.";
-    readonly callbackStateMismatch: "Sign-in callback state did not match this attempt. Nothing was exchanged.";
-    readonly authorizationFailed: "Authorization failed: {error}";
-    readonly callbackNoCode: "Authorization callback carried no code.";
-    readonly attemptAlreadyCompleted: "This sign-in attempt already completed. Start the sign-in again for a new one.";
-    readonly signInDeadline: "The sign-in did not complete in time. Run the sign-in again.";
-    readonly callbackTimeout: "sign-in callback did not arrive in time";
-    readonly signInAborted: "sign-in aborted";
-    readonly listenerNoPort: "loopback listener has no port";
-    readonly tokenRefused: "token endpoint refused the request: {detail}";
-    readonly tokenNoAccessToken: "token endpoint returned no access token";
-    readonly tokenNoIdToken: "token response carried no ID token; identity cannot be validated";
-    readonly unknownAccount: "no registration for client id {clientId}";
-    readonly clientIdMismatch: "callback returned a different client id than the selected account";
-    readonly registrationIncomplete: "registration callback returned no issued client id";
-    readonly identityMismatch: "signed-in identity does not match the selected account";
-    readonly jwtSegmentNotObject: "JWT segment is not a JSON object";
-    readonly idTokenNotJwt: "ID token is not a JWT";
-    readonly jwksFetchFailed: "JWKS fetch failed (HTTP {status})";
-    readonly jwksNoKeys: "JWKS document has no keys";
-    readonly idTokenAlg: "ID token alg is {alg}, expected RS256";
-    readonly idTokenNoKid: "ID token has no kid";
-    readonly idTokenUnknownKid: "no JWKS key for kid {kid}";
-    readonly idTokenSignature: "ID token signature does not verify";
-    readonly idTokenIssuer: "ID token issuer {issuer} is not {expected}";
-    readonly idTokenAudience: "ID token audience does not match the issued client id";
-    readonly idTokenAzp: "ID token azp does not match the issued client id";
-    readonly idTokenExpired: "ID token is expired";
-    readonly idTokenNotYetValid: "ID token is not yet valid";
-    readonly idTokenNonce: "ID token nonce does not match this sign-in attempt";
-    readonly idTokenNoSubject: "ID token has no subject";
-    readonly modelCatalogHttp: "model catalog request failed (HTTP {status})";
-    readonly modelCatalogNotObject: "model catalog response is not an object";
-    readonly modelCatalogNoRows: "model catalog response contains neither models nor data";
-    readonly catalogAccountChanged: "The signed-in account changed during catalog refresh. Refresh the model index again.";
-    readonly usageAccountChanged: "The signed-in account changed during usage recording; this response's usage was not recorded.";
-    readonly usageWindowAccountChanged: "The signed-in account changed during usage-window recording; the observed usage window was not saved.";
-    readonly configProviderEmpty: "provider route name must not be empty";
-    readonly configAppNameEmpty: "app name must not be empty";
-    readonly configUnsupportedEffort: "unsupported reasoning effort \"{effort}\"";
-    readonly configUnsupportedServiceTier: "unsupported service tier \"{tier}\"";
-    readonly configContextBudget: "context budget must be a positive integer";
-    readonly configIncludeHiddenModels: "includeHiddenModels must be a boolean";
-    readonly configIdleTimeout: "stream idle timeout must be a positive integer in milliseconds";
-    readonly configApiBaseInvalid: "API base URL must be an absolute URL on https://api.openai.com (or a loopback host for local testing)";
-    readonly configApiBaseCredentials: "API base URL must not carry credentials, a query, or a fragment";
-    readonly configApiBaseOrigin: "API base URL origin {origin} is not allowed; the ChatGPT plan token is only sent to {allowed} (or a loopback host for local testing)";
-    readonly configApiRequestOrigin: "API request URL left the configured API origin";
-    readonly registrationRollbackFailed: "provider rename and rollback failed; the inconsistent route was removed. Save a valid provider route to restore it.";
-    readonly unsupportedContent: "ChatGPT plan route does not accept {kind} input ({where}); the request was not sent.";
-    readonly providerReportedError: "the provider reported an error";
-    readonly providerRateLimited: "rate limited by the provider";
-    readonly providerHttp: "the provider answered HTTP {status}";
-    readonly streamNoTerminal: "the Responses stream ended without a terminal event";
-    readonly callAborted: "the call was aborted";
+    readonly controlPlaneTimeout: "ChatGPT didn’t respond in time. Check your connection and try again. Your saved account is unchanged.";
+    readonly storeLocked: "The account file is locked. Close all DSH and SIWC processes. Confirm the process holding the lock has stopped. If the lock remains, delete only the matching .lock file and retry. Never delete or share the account file.";
+    readonly storePermissions: "Other users may be able to access {path}. This file contains ChatGPT credentials. Use `chmod 600` on the file to restrict access to its owner.";
+    readonly storeFormat: "The account file at {path} must contain a JSON object. Check the file or the configured path.";
+    readonly planUsageLimitExceeded: "You’ve reached the limit for this app or your ChatGPT plan. Check both limits in ChatGPT settings at {url}";
+    readonly planUsageUnavailable: "Your ChatGPT plan is temporarily unavailable. Check your plan at {url}";
+    readonly planNotEntitled: "This account can’t use its plan in other apps. Sign in with an eligible ChatGPT Plus or Pro account.";
+    readonly planNotGranted: "This app needs permission to use your ChatGPT plan. Sign in again and allow plan access.";
+    readonly planRefused: "ChatGPT denied plan access ({code}). Check your plan and the limit for this app at {url}";
+    readonly planRefusedWithDetail: "ChatGPT denied plan access ({code}). Check your plan and the limit for this app at {url} — {detail}";
+    readonly planRequestFailed: "Couldn’t use your ChatGPT plan for this request. Try again later.";
+    readonly planTokenRefused: "ChatGPT didn’t accept your sign-in. Run `dsh-chatgpt-siwc login` to sign in again.";
+    readonly planNotGrantedForApp: "You’re signed in, but this app needs permission to use your plan. Check its access and usage limit in ChatGPT settings, then sign in again.";
+    readonly notSignedIn: "Sign in to ChatGPT first. Run `dsh-chatgpt-siwc login` or `/chatgpt login`.";
+    readonly signInMissing: "Sign in to ChatGPT in the plugin settings or run `dsh-chatgpt-siwc login`, then try again.";
+    readonly sessionExpired: "Your ChatGPT session ended. Sign in again.";
+    readonly noRefreshToken: "Can’t renew this session. Sign in again.";
+    readonly loginInProgress: "Finish the current ChatGPT sign-in or cancel it before trying again.";
+    readonly loginInProgressShort: "Sign-in is already in progress. Check your browser.";
+    readonly loginCouldNotStart: "Couldn’t start ChatGPT sign-in. Try again.";
+    readonly signOutStillInProgress: "Wait for sign-out to finish before signing in again.";
+    readonly signOutAlreadyInProgress: "Already signing out of ChatGPT. Please wait.";
+    readonly accountRequestFailed: "Couldn’t complete this account action. Try again.";
+    readonly signInFailedCode: "ChatGPT sign-in failed ({code}). Try again.";
+    readonly signInFailedHost: "Couldn’t sign in to ChatGPT on this device. Try again.";
+    readonly manualCallbackInvalid: "Copy the full address starting with http://127.0.0.1: from the browser after approval. Use the address from this sign-in attempt.";
+    readonly manualCallbackFailed: "Couldn’t finish sign-in with that address. Check that you copied the full address or start again.";
+    readonly callbackStateMismatch: "This link doesn’t match the current sign-in. The approval code was not used.";
+    readonly authorizationFailed: "ChatGPT couldn’t authorize this app ({error}).";
+    readonly callbackNoCode: "ChatGPT didn’t send a sign-in code.";
+    readonly attemptAlreadyCompleted: "This sign-in link is no longer active. Start a new sign-in.";
+    readonly signInDeadline: "Sign-in timed out. Please try again.";
+    readonly signInEnded: "This sign-in ended before it could finish.";
+    readonly callbackTimeout: "Timed out waiting for approval. Sign in again.";
+    readonly signInAborted: "Sign-in cancelled.";
+    readonly listenerNoPort: "Couldn’t open a local port for sign-in. Try again.";
+    readonly tokenRefused: "ChatGPT rejected the request for access ({detail}).";
+    readonly tokenNoAccessToken: "ChatGPT didn’t send the access credentials. Sign in again.";
+    readonly tokenNoIdToken: "ChatGPT didn’t send the information needed to verify your identity.";
+    readonly unknownAccount: "No local account matches app ID {clientId}. Check the ID or sign in again.";
+    readonly clientIdMismatch: "This sign-in is for a different app. Start again from the plugin.";
+    readonly registrationIncomplete: "ChatGPT didn’t return an app ID. Please try again.";
+    readonly registrationMalformed: "ChatGPT returned an invalid app ID. Try again.";
+    readonly identityMismatch: "Sign in with the ChatGPT account you selected.";
+    readonly refreshMismatch: "The renewed session belongs to a different account. Sign in again.";
+    readonly refreshNotReady: "ChatGPT can’t renew your session yet. Try again shortly.";
+    readonly jwtSegmentNotObject: "Part of the sign-in information has an invalid format.";
+    readonly idTokenNotJwt: "ChatGPT returned invalid sign-in information.";
+    readonly jwksFetchFailed: "Couldn’t get the keys to verify your identity (HTTP {status}). Check your connection.";
+    readonly jwksNoKeys: "ChatGPT returned no keys to verify your identity.";
+    readonly idTokenAlg: "Can’t verify the signature. It uses {alg} and requires RS256.";
+    readonly idTokenNoKid: "The sign-in information doesn’t specify a verification key.";
+    readonly idTokenUnknownKid: "Couldn’t find verification key {kid}.";
+    readonly idTokenSignature: "Couldn’t verify the signature on your sign-in information.";
+    readonly idTokenIssuer: "Sign-in information came from {issuer}. Expected {expected}.";
+    readonly idTokenAudience: "These sign-in details were issued for another app.";
+    readonly idTokenAzp: "The app ID on the authorization doesn’t match this app.";
+    readonly idTokenExpired: "Your sign-in information expired. Sign in again.";
+    readonly idTokenNotYetValid: "Your sign-in information is not valid yet. Check your device’s clock.";
+    readonly idTokenFuture: "The sign-in time is ahead of this device’s clock. Check the date and time.";
+    readonly idTokenNonce: "This identity check belongs to a different sign-in attempt.";
+    readonly idTokenNoSubject: "ChatGPT didn’t provide an account ID.";
+    readonly modelCatalogHttp: "Couldn’t load the model list (HTTP {status}). Try again later.";
+    readonly modelCatalogNotObject: "ChatGPT returned an unreadable model list. Try again later.";
+    readonly modelCatalogNoRows: "ChatGPT didn’t return a model list. Try again later.";
+    readonly catalogAccountChanged: "Your account changed. Refresh the model list again.";
+    readonly usageAccountChanged: "Your account changed, so usage for this reply wasn’t saved.";
+    readonly usageWindowAccountChanged: "Your account changed, so the latest usage limits weren’t saved.";
+    readonly configProviderEmpty: "Enter a provider name.";
+    readonly configAppNameEmpty: "Enter an app name.";
+    readonly configUnsupportedEffort: "Reasoning level “{effort}” isn’t supported. Choose another level.";
+    readonly configModelEmpty: "Enter a model ID in modelOverrides.";
+    readonly configModelContext: "Set contextWindow for “{model}” to a whole number above 0.";
+    readonly configModelEffort: "Choose a supported reasoning level for “{model}”. “{effort}” isn’t available.";
+    readonly configUnsupportedServiceTier: "Unknown response speed “{tier}”. Use default or priority.";
+    readonly configContextBudget: "Set the context limit to a whole number above 0.";
+    readonly configIncludeHiddenModels: "Set includeHiddenModels to true or false.";
+    readonly configIdleTimeout: "Set the response timeout in milliseconds to a whole number above 0.";
+    readonly configApiBaseInvalid: "Use a full API address on https://api.openai.com or a local address for testing.";
+    readonly configApiBaseCredentials: "Remove the username, password, query (?) and fragment (#) from the API address.";
+    readonly configApiBaseOrigin: "Can’t send credentials to {origin}. Use {allowed} or a local test server.";
+    readonly configApiRequestOrigin: "Request blocked because the destination differs from the configured API address.";
+    readonly registrationRollbackFailed: "Couldn’t change or restore the provider name. Save a valid name to reconnect.";
+    readonly unsupportedContent: "Message not sent. ChatGPT can’t accept {kind} here ({where}).";
+    readonly providerReportedError: "ChatGPT couldn’t complete your request.";
+    readonly providerRateLimited: "Too many requests. Wait a moment and try again.";
+    readonly providerHttp: "ChatGPT couldn’t complete your request (HTTP {status}).";
+    readonly streamNoTerminal: "The connection closed before ChatGPT finished replying. Please try again.";
+    readonly contextExceeded: "This conversation is too long for the model. Shorten the message or start a new chat.";
+    readonly quotaExceeded: "This account has no usage left. Check your plan or balance.";
+    readonly callAborted: "Request cancelled.";
 };
-/** Every human error message key. */
 export type ErrorMessageKey = keyof typeof errorEn;
 export declare const errorZh: Record<ErrorMessageKey, string>;
 /** Both error dictionaries. */

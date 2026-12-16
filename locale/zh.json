@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "ChatGPT（通过 ChatGPT 登录）",
-    "description": "通过 OpenAI 官方 Sign in with ChatGPT 流程，把你自己的 ChatGPT 套餐用作 DeepSeek Harness 模型提供方。在插件卡片中登录并授权套餐访问，发现可用模型并开始对话。若本地回调不可达，可复制登录 URL，并在登录完成后把回调 URL 粘贴回卡片。",
+    "title": "使用 ChatGPT 登录",
+    "description": "在 DeepSeek Harness 里使用你的 ChatGPT 套餐。登录后允许插件使用套餐额度，就能选择模型开始对话。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

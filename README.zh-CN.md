@@ -3,7 +3,7 @@
 [English](README.md) | 简体中文
 
 <h1>dsh-chatgpt-siwc</h1>
-<h3>在 DeepSeek Harness 里用你自己的 ChatGPT 套餐，走官方 Sign in with ChatGPT 路线</h3>
+<h3>在 DeepSeek Harness 里使用你的 ChatGPT 套餐</h3>
 
 [![许可](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%5E24.22.3%20%7C%7C%20%3E%3D26.13.1-339933?style=for-the-badge&logo=node.js&logoColor=white)](package.json)
@@ -14,86 +14,171 @@
 
 </div>
 
-**从 GitHub 安装**
-
-在 DSH 中打开「插件」→「添加插件」，粘贴下面这行，点击「安装」。
-
-```text
-github:DaNiuNai/dsh-chatgpt-siwc
-```
-
-启用插件，按提示重启 DSH。打开插件卡片，点击「使用 ChatGPT 登录」并授权套餐访问。
-
-## 为什么走这条路线
-
-本节说明这个插件是什么，以及它所走的路线为什么重要。`dsh-chatgpt-siwc` 让 DeepSeek Harness（DSH）用你自己的 ChatGPT Plus/Pro 套餐来服务模型调用，而且走的是 OpenAI 文档化的方式：通过 Sign in with ChatGPT（SIWC）进行动态 OAuth 注册，然后携带签发给本应用、属于你自己的 SIWC 令牌，调用位于 `https://api.openai.com/v1` 的公共 Responses API。
-
-就我对 awesome-deepseek-harness 所列插件的了解，这是唯一一个走这条官方路线的 DSH 插件。那里其他的订阅类与 OAuth 类插件，要么经由 Codex 后端，要么读取本机的 Codex 凭据。本插件两者都不做：
-
-- 从不调用 `chatgpt.com/backend-api/codex`。
-- 从不读写 `~/.codex/auth.json`，也从不使用 Codex CLI 的 `app_EMoam…` 客户端。
-- 从不经过 sub2api 中转或账户池。请求由适配器携带已登录账户自己的令牌，直接发往公共 API。
-
-它刻意保持很小：一个 LLM 提供方路由（`siwc-dsh-core`）、一张设置卡片、一个发现工具（`siwc_discover`）和一个 CLI。DSH 始终是宿主，这里没有任何东西去包装、分叉或启动它。
-
-## 缓存实测
-
-由于套餐路线以 `store: false` 运行，每次请求都会重发完整对话，所以提示缓存决定了长会话是否可行。下面是我在真实 DSH 会话中测得的数据，记录于 [2.2.0 变更日志](CHANGELOG.zh-CN.md)和 [Wiki](docs/WIKI.zh-CN.md)：
-
-```text
-dsh-chatgpt-siwc 2.2.0  live DSH sessions, api.openai.com/v1/responses
-
-session   tokens        cached        uncached   cache hit
-A         10,353,568    -             -          98%
-B         17,641,483    17,071,616    491,419*   96.8%
-
-2.2.0 mid-session switch probe (scripts/probe-v220.mjs, gpt-6.2-astra / gpt-6.2-sol)
-turn 1    default                      4,135 in        0 cached   cold start
-turn 2    default                      4,159 in    2,176 cached   52.32% warm
-turn 3    serviceTier -> priority      4,183 in        0 cached   cold
-turn 4    model -> gpt-6.2-sol         4,207 in        0 cached   cold
-```
-
-会话 A：`10,353,568` 个 token，命中率 98%。会话 B：`17,641,483` 个 token，其中 `17,071,616` 命中缓存，命中率 96.8%。\* 96.8% 即 17,641,483 个输入 token 总量中有 17,071,616 个命中缓存，以此为准。记录的未命中数 491,419 对不上：命中 + 未命中 = 17,563,035，比总量少 78,448。这一差额原因不明；仓库中没有逐请求日志，无法追溯。会话 A 没有记录命中/未命中明细。探针第 2 轮热缓存命中 52.32%（`2,176 / 4,159`）；第 3 轮切换 `serviceTier`、第 4 轮切换模型时均为冷缓存（`0` 命中）。
-
-线路构建器（`siwc-core`）里有四件事让命中得以成立：
-
-1. **同一个缓存键，发送两次。** `session-id` 请求头与请求体中的 `prompt_cache_key` 取值相同，路由亲和与缓存键保持一致。
-2. **系统提示留在历史中。** 在 `systemPromptUpdate: 'in-history'` 下，变更后的系统提示以 `developer` 条目原位追加，而不是改写前缀。
-3. **加密推理按账户和模型回放**，让之前的轮次保持缓存见过的确切字节。
-4. **每个请求都是 `store: false`。** 服务端不保存任何内容，稳定的前缀就是全部机制。
-
-目录元数据、`serviceTier`、`contextBudget`、`modelOverrides` 以及用量遥测，都不会写入 `instructions` 或 `input`。探针同样显示了中途改变的代价：会话中途切换 `model` 或 `serviceTier`，该轮会从冷缓存开始。卡片上的 **Cache Hit %** 计算方式为 `cacheReadTokens / (inputTokens + cacheReadTokens)`，你可以盯着自己的数字看。与 Codex CLI 的同任务 A/B 对比尚未进行，所以我不做比较。
+这个插件让你在 DeepSeek Harness（DSH）里选择 ChatGPT 模型并开始对话。你需要一个允许在其他应用中使用套餐的 **ChatGPT Plus 或 Pro 账户**。对话会消耗你的套餐额度。
 
 ## 安装
 
-已在 DSH `0.3.0-rc.2` 和 `0.2.2-rc.5` 上验证。运行 DSH `0.3.0-rc.2` 需要 Node.js `^24.22.3 || >=26.13.1`。只输入 `dsh-chatgpt-siwc` 会安装 npm 上的[上游版本](https://www.npmjs.com/package/dsh-chatgpt-siwc)。
+1. 在 DSH 中打开 **插件 → 添加插件**。
+2. 粘贴下面这行，点击 **安装**。
 
-也可以在终端把本仓库的版本安装到 `web` 配置中。
+   ```text
+   github:DaNiuNai/dsh-chatgpt-siwc
+   ```
+
+3. 启用插件。如果 DSH 提示重启，请按提示操作。
+
+仓库已包含编译好的插件，安装时无需自行构建。请使用上面的完整地址。只填 `dsh-chatgpt-siwc` 会安装 [npm 上的上游版本](https://www.npmjs.com/package/dsh-chatgpt-siwc)。
+
+<details>
+<summary>兼容版本、命令行安装和回退</summary>
+
+本仓库已在 DSH `0.3.0-rc.2` 和 `0.2.2-rc.5` 上验证。DSH `0.3.0-rc.2` 要求 Node.js `^24.22.3 || >=26.13.1`。
+
+如需在终端安装到 DSH 的 `web` 配置中，请运行以下命令。
 
 ```bash
 dsh plugin --profile web add github:DaNiuNai/dsh-chatgpt-siwc
 ```
 
-仓库已包含编译好的插件和 `siwc-core`，安装时无需本地构建。若出现 `spawn pnpm ENOENT`，请确保 DSH 能调用 `pnpm`。
+如果出现 `spawn pnpm ENOENT`，请检查 DSH 能否运行 `pnpm`。
 
-如需在 DSH 0.2 上回退到适配前的版本 [v2.3.1-local.1](https://github.com/DaNiuNai/dsh-chatgpt-siwc/tree/v2.3.1-local.1)，安装时使用 `github:DaNiuNai/dsh-chatgpt-siwc#v2.3.1-local.1`。
+在 DSH 0.2 上如需回退到 [v2.3.1-local.1](https://github.com/DaNiuNai/dsh-chatgpt-siwc/tree/v2.3.1-local.1)，安装时填入 `github:DaNiuNai/dsh-chatgpt-siwc#v2.3.1-local.1`。
+
+</details>
+
+## 登录
+
+1. 打开插件页面，在 **ChatGPT 账户** 下点击 **使用 ChatGPT 登录**。
+2. 在浏览器中登录，允许插件使用你的 ChatGPT 套餐。
+3. 回到插件页面。看到 **已授权使用套餐** 后，在 DSH 的模型选择器中选择模型，开始对话。
+
+**只显示“已登录”？** 插件还需要使用套餐的权限。点击 **重新登录**，在授权页允许使用套餐。你可以在 [ChatGPT 用量设置](https://chatgpt.com/settings/usage)中查看用量，也可以为这个应用单独设置上限。
+
+**找不到模型？** 先确认已授权使用套餐，再点击 **刷新模型列表**。如果暂时连不上 ChatGPT，插件会尝试显示上次保存的列表。列表里标为“默认隐藏”的模型需要在设置中打开 **显示隐藏的聊天模型**。
+
+### 授权后浏览器提示无法连接
+
+当浏览器和 DSH 在不同设备上时，登录结果可能无法自动传回插件。请保持插件页面打开。
+
+1. 如果还没授权，点击 **复制登录链接**，在浏览器中打开链接并授权。
+2. 授权后，从浏览器地址栏复制以 `http://127.0.0.1:` 开头的完整网址。即使网页打不开，也可以复制。
+3. 回到插件页面，把网址粘贴到 **授权后的网址**，点击 **完成登录**。
+
+这个网址包含临时授权码，请勿分享。每次登录的链接都不同。如果登录超时，请重新登录并使用新网址。
+
+### 其他常见问题
+
+| 遇到的问题 | 可以怎么做 |
+| --- | --- |
+| 登录失败 | 查看插件显示的失败步骤和错误码。检查运行 DSH 的设备能否访问 `auth.openai.com` 和 `api.openai.com`。 |
+| 提示达到用量上限 | 在 [ChatGPT 设置](https://chatgpt.com/settings/usage)中分别检查套餐总额度和此应用的上限。插件记录的本机用量不能用来推算剩余额度。 |
+| 设置没有生效 | 修改后点击 **保存设置**，再离开页面。点击 **重置** 后也需要保存。 |
+| 账户文件已锁定 | 先退出所有 DSH 和 SIWC 进程。确认占用文件的进程已停止后，如果锁文件仍在，只删除对应的 `.lock` 文件再重试。**不要删除或分享账户文件**。 |
+
+## 配置
+
+首次使用可保留默认设置。在插件页面点击 **保存设置** 后即可生效，无需重启 DSH。
+
+| 设置 | 作用 |
+| --- | --- |
+| 默认推理强度 | 设置模型回答前的思考程度。对话里单独选择的强度优先。如果模型不支持你设置的默认强度，会使用模型自己的默认值。 |
+| 回复速度 | 默认为“标准”。“快速”会向支持的模型请求加速，实际速度可能不变，套餐额度可能消耗得更快。 |
+| 上下文长度上限 | 限制模型一次能参考多少对话内容，以 token 为单位。填大于 0 的整数或留空。实际长度不会超过模型上限。 |
+| 显示隐藏的聊天模型 | 默认关闭。开启后，模型选择器会显示默认隐藏的聊天模型。 |
+| 单个模型的设置 | 可以单独限制上下文长度。如果模型没有列出推理强度，还可以补充选项。留空可清除自定义设置。 |
 
 <details>
-<summary>Bundle 补丁与开发安装</summary>
+<summary>为单个模型填写 JSON</summary>
 
-Bundle 补丁（`cordis.patch.yml`，在 `package.json` 中以 `dsh.bundle.patch` 引用）插入一行：
+把下面的 `MODEL_ID` 换成模型列表中的实际 ID。只想限制上下文长度时，去掉 `efforts` 这一项即可。推理强度的名称请使用模型支持的英文标识，可通过 `dsh-chatgpt-siwc models` 查看。
 
-```yaml
-- insert:
-    - id: dsh-chatgpt-siwc
-      name: dsh-chatgpt-siwc
-      config:
-        provider: siwc-dsh-core
-        agentNameHint: DSH SIWC
+```json
+{
+  "MODEL_ID": {
+    "contextWindow": 32000,
+    "efforts": ["low", "high"]
+  }
+}
 ```
 
-在本仓库中构建插件并运行兼容性测试。
+</details>
+
+<details>
+<summary>配置文件中的字段和默认值</summary>
+
+| 字段 | 默认值 | 说明 |
+| --- | --- | --- |
+| `provider` | `siwc-dsh-core` | DSH 用来识别插件的模型服务名称。 |
+| `agentNameHint` | `DSH SIWC` | 首次授权时显示的应用名称。 |
+| `reasoningEffort` | 未设置 | 默认推理强度。单次请求明确指定了不支持的强度时会报错。 |
+| `serviceTier` | `default` | 默认省略 `service_tier`。选 `priority` 时只向支持的模型请求加速。如果服务返回指明该字段的 HTTP 400 错误，插件会去掉该字段重试一次。 |
+| `contextBudget` | 未设置 | 所有模型的上下文长度上限。 |
+| `modelOverrides` | 未设置 | 单个模型的 `contextWindow` 优先于 `contextBudget`，仍受模型自身限制。仅当模型未提供推理强度列表时，才会使用 `efforts`。 |
+| `includeHiddenModels` | `false` | 打开后，如要显示工具模型 `codex-auto-review` 和 `gpt-reserve`，还需在 `modelOverrides` 中列出它们。 |
+| `apiBaseUrl` | `https://api.openai.com/v1` | 只接受 `https://api.openai.com` 下的地址或本机回环地址。仅在信任本机服务时使用后者。 |
+| `storePath` | DSH 主目录下的 `chatgpt-siwc/accounts.json` | 保存账户和登录凭证的文件路径。 |
+| `streamIdleTimeoutMs` | `300000` | 等待首次响应或下一段数据的最长时间，单位为毫秒。此项在配置文件中设置。 |
+
+</details>
+
+## 图片和文件
+
+只有支持图片输入的模型才能看到你直接发在消息里的图片。其他模型收到的是文字占位符。文件和工具结果中的附件也只以文字表示。
+
+支持 PNG、JPEG、WebP 和 GIF。每张图片处理后最多 20 MiB，每次请求的图片转为 Base64 后合计最多 64 MiB。图片输入和 Ultra 推理尚未通过真实 API 验证。
+
+## 账户与隐私
+
+插件使用 OpenAI 的 **Sign in with ChatGPT** 登录。模型请求默认直接发往 OpenAI 的公共 Responses API。插件只使用你的账户。它不经过账户池或第三方中转，不读写 `~/.codex/auth.json`，也不访问 Codex 后端。
+
+登录凭证保存在运行 DSH 的设备上。点击 **退出登录** 后，插件会尝试让 OpenAI 结束本次会话，并清除本机登录凭证。应用注册信息会保留，方便下次登录。你也可以在 ChatGPT 设置中断开此应用。
+
+<details>
+<summary>登录验证和本地存储细节</summary>
+
+首次登录时，插件通过 OAuth 注册应用并保存应用 ID。每次登录都使用新的 `state` 和 `nonce`，通过 PKCE（S256）验证授权码。手动粘贴的网址也要通过同样的验证，且只会转交给本次登录在 `127.0.0.1` 上的本地服务。
+
+插件会校验身份凭证的签名、签发方、目标应用和 `nonce`。只有取得 `chatgpt.tokens.use.direct` 权限后，才能调用模型。模型请求使用 `store: false` 和 `stream: true`。插件只支持函数工具。
+
+默认账户文件为 `chatgpt-siwc/accounts.json`，权限为 `0600`，所在目录权限为 `0700`。同目录的 `host.json` 保存设备标识。插件使用文件锁和原子写入，避免多个进程同时更新登录凭证。
+
+</details>
+
+## 命令行（CLI）
+
+在终端中可以使用 `dsh-chatgpt-siwc` 登录或排查问题。命令不会打印登录令牌。加上 `--lang zh` 或 `--lang en` 可以切换提示语言。
+
+| 命令 | 用途 |
+| --- | --- |
+| `dsh-chatgpt-siwc login` | 登录。加 `--no-browser` 可手动打开链接，加 `--new` 可注册新应用。 |
+| `dsh-chatgpt-siwc status` | 查看当前账户和套餐权限。 |
+| `dsh-chatgpt-siwc models` | 更新并列出模型和推理强度。 |
+| `dsh-chatgpt-siwc discover` | 查看插件、登录状态和模型。加 `--refresh` 更新模型，加 `--json` 输出 JSON。 |
+| `dsh-chatgpt-siwc doctor` | 检查实际加载的版本、安装位置、账户文件、锁和登录端口。 |
+| `dsh-chatgpt-siwc logout` | 退出登录。加 `--purge` 会同时删除该账户的本地记录。 |
+| `dsh-chatgpt-siwc help` | 查看完整参数。 |
+
+如果 DSH 启用了工具服务，也可以用 `siwc_discover` 检查登录状态和模型列表。
+
+## 缓存实测
+
+插件每次都会重新发送对话内容。缓存命中率表示输入中有多少 token 可以复用，计算方式为 `cacheReadTokens / (inputTokens + cacheReadTokens)`。实际命中率会随对话而变化。
+
+[2.2.0 版本](CHANGELOG.zh-CN.md)的两次 DSH 实测结果如下。
+
+| 会话 | 输入 token 总数 | 命中缓存 | 命中率 |
+| --- | ---: | ---: | ---: |
+| A | 10,353,568 | 未记录 | 98% |
+| B | 17,641,483 | 17,071,616 | 96.8% |
+
+会话 B 另有一项记录显示未命中 491,419 个 token。两项相加比总数少 78,448，原因不明。表中命中率按命中数除以总数计算。
+
+在另一次测试中，第 1 轮没有命中缓存，第 2 轮命中率为 52.32%（2,176 / 4,159）。第 3 轮切换到快速模式、第 4 轮切换模型，切换当轮的命中率均为 0。测试尚未确认快速模式实际提速，也未与 Codex CLI 做同任务对比。详见[测试记录](docs/WIKI.zh-CN.md)。
+
+## 开发与文档
+
+<details>
+<summary>在本地构建和测试</summary>
 
 ```bash
 git clone https://github.com/DaNiuNai/dsh-chatgpt-siwc.git
@@ -103,105 +188,10 @@ npm run typecheck
 npm test
 ```
 
-</details>
-
-## 登录
-
-本节说明当你点击 **Sign in with ChatGPT** 或运行 `dsh-chatgpt-siwc login` 时发生了什么。仅登录不会启用任何功能：模型调用要求账户已授予的 scope 中包含套餐用量 scope `chatgpt.tokens.use.direct`，单应用上限由你在 [ChatGPT 设置](https://chatgpt.com/settings/usage)中自行管理。
-
-1. **动态注册。** 首次登录以 `client_id=dynamic_agent_client`、本主机稳定的 `ext_agent_host_id` 和 `agent_name_hint` 发起。回调返回 `oaiapp_…` client id，它会在一次性授权码交换之前随账户保存，因此重试时会重新连接同一个应用，而不是再注册一个。
-2. **授权码 + PKCE（S256）**，回调到 `http://127.0.0.1:<port>/auth/callback` 上的回环监听器，每次尝试都使用新的 `state` 和 `nonce`。
-3. **授权码交换**，携带 `resource=https://api.openai.com/v1`，不使用 client secret。
-4. **ID 令牌校验**：JWKS、issuer、audience 与 nonce。决定是否开启套餐用量的是已授予的 scope，而不是身份。
-5. **刷新**是标准 OAuth，按账户串行化，轮换的令牌以原子方式替换。**登出**会先在发现文档指定的吊销端点吊销，再清除本地令牌。
-
-如果登录浏览器无法访问 DSH 主机上的 `127.0.0.1` 回调（例如 DSH 运行在另一台机器，或本地回调页打不开），等待登录的卡片会给出可复制的登录 URL 和回调 URL 粘贴框：在任意浏览器完成授权后，把浏览器地址栏中的完整回调 URL 粘贴回卡片并点击「完成登录」。宿主只把该 URL 转发给本次登录自己的回环监听器，`state` 与 PKCE 校验仍由原流程完整执行。
-
-<details>
-<summary>网络、存储与失败提示</summary>
-
-端点取自 OIDC 发现文档（`https://auth.openai.com/.well-known/openid-configuration`），并以文档中的生产值作为回退。运行插件的机器必须能访问 `auth.openai.com`（发现、令牌、JWKS，以及发现文档指定的吊销端点），以及 `api.openai.com` 或所配置的 `apiBaseUrl`（模型与 Responses）。用于登录的浏览器最好与 DSH 运行在同一台机器上，因为回调位于 `127.0.0.1`；无法直连时请使用卡片中的「复制登录 URL」与「粘贴回调 URL」兜底流程。
-
-每一次控制面请求都有超时上限，保持打开的回环页面也有自己的截止时间，所以任何登录都不会让标签页挂起。标签页会一直保持到流程校验完成，并直接停在结果页。如果登录中断，卡片会写明停在哪一步（例如 *exchanging the approval for access*）并附带机器错误码，宿主日志中也有同一行。
-
-账户保存在 Harness home 下的 `chatgpt-siwc/accounts.json`（`0600`，目录 `0700`），旁边是保存稳定主机 id 的非机密文件 `host.json`。写入是原子的并带跨进程锁，轮换的刷新令牌不会被两个进程重复使用。
+根目录包含 DSH 插件、设置页面、登录和命令行。模型请求、流式回复和缓存处理位于 [siwc-core](packages/siwc-core/README.zh-CN.md)。默认配置见 [cordis.patch.yml](cordis.patch.yml)，当前版本见 [package.json](package.json)。[兼容性测试](tests/dsh-compat.test.mjs)使用模拟响应，无需登录 ChatGPT。
 
 </details>
 
-## 配置
+[技术手册](docs/WIKI.zh-CN.md) · [更新记录](CHANGELOG.zh-CN.md) · [安全问题](SECURITY.zh-CN.md) · [参与贡献](CONTRIBUTING.zh-CN.md) · [MIT 许可](LICENSE)
 
-本节列出可以在卡片或 bundle 配置中修改的键。配置字段是易变的：提交的更改无需重启即可生效，重命名 `provider` 会原子地重新注册路由。
-
-| 键 | 默认值 | 作用 |
-| --- | --- | --- |
-| `serviceTier` | `'default'` | `'default'` 完全省略 `service_tier`。`'priority'` 请求 Fast 档（当模型目录披露时为 2 倍速度），可能更快消耗 ChatGPT 套餐用量。仅当目录列出 `priority` 且该模型未被标记为不支持时才发送；遇到一次指明 `service_tier` 的 `400` 会去掉它并重试一次。 |
-| `contextBudget` | 未设置 | 全局正整数 token 上限，被钳制为不超过模型目录中的 `contextWindow`。 |
-| `includeHiddenModels` | `false` | 显示 `visibility: 'hide'` 的聊天模型。工具类 slug `codex-auto-review` 与 `gpt-reserve` 除非列入 `modelOverrides`，否则仍然隐藏。 |
-| `modelOverrides` | 未设置 | 按模型设置 `{ contextWindow?, efforts? }`。优先于 `contextBudget`，仍被钳制到目录 `contextWindow`。 |
-| `reasoningEffort` | 未设置 | 调用未指定时使用的默认推理强度。不受支持的默认值会被省略；单次请求显式指定的强度保持严格。 |
-| `apiBaseUrl` | `https://api.openai.com` | 只接受 `https://api.openai.com` 或回环主机。 |
-| `streamIdleTimeoutMs` | `300000` | 流的字节空闲看门狗，同时也是等待 HTTP 响应头的时间预算。 |
-| `storePath` | Harness home 下的 `chatgpt-siwc/accounts.json` | 覆盖账户文件路径。 |
-
-推理强度及其说明来自所选模型的目录条目；端点未返回强度元数据时，选择器不会凭空编造选项。
-
-## CLI
-
-本节介绍随包附带的命令行，它负责模型调用路径之外的一切。没有任何命令会打印令牌。
-
-```bash
-dsh-chatgpt-siwc login [--no-browser] [--new]   # 除非 --new，否则复用本主机的注册
-dsh-chatgpt-siwc doctor          # 不含令牌的 JSON：已加载构建、账户文件、注册、锁、端口
-dsh-chatgpt-siwc discover [--refresh] [--json]  # 不含令牌的摘要或 JSON：插件、就绪状态、模型
-dsh-chatgpt-siwc status          # 账户的公开视图（不含令牌）
-dsh-chatgpt-siwc models          # 重建并合并账户索引；打印可见模型与推理强度
-dsh-chatgpt-siwc logout [--purge]
-dsh-chatgpt-siwc help
-```
-
-每次安装后先运行 `doctor`，它会告诉你实际加载的是哪个构建、来自哪里。`models`、卡片上的 **Refresh Catalog** 和 `discover --refresh` 都按 slug 合并条目，精简的刷新不会抹掉已知能力。面向人的输出支持英文与简体中文：传入 `--lang zh` 或 `--lang en`，或依次跟随 `LC_ALL`、`LC_MESSAGES`、`LANG`。JSON、错误码、模型 slug 和 URL 从不翻译。
-
-## 边界
-
-本节是代码所遵守的约定，以及守住它的测试。
-
-- **不是 Codex 登录。** 不使用 Codex 客户端，不访问 Codex 端点，不读取 `~/.codex/auth.json`，不接触任何 Codex harness 状态。本插件唯一接触的令牌，是签发给本应用、属于你的 SIWC 令牌。
-- **没有账户池。** 一个账户的 client id 只会与该账户自己的令牌一起使用。
-- **套餐用量是一项授权，而不是身份。** 没有 `chatgpt.tokens.use.direct`，就不会发出任何模型调用。
-- **以省略为约定。** 每个请求都发送 `store: false` 与 `stream: true`。从不发送：`max_output_tokens`、`temperature`、`top_p`、`prompt_cache_retention`、`truncation`、`metadata`、`user`。除非解析为 `'priority'`，否则省略 `service_tier`。
-- **只支持函数工具。** 套餐路线上不提供托管工具。
-- **私有内容不会越过卡片的 RPC。** `CatalogModel.raw` 与 `base_instructions` 会被 `toSafeCatalogModel` 剥离。
-- **无隶属关系。** 本项目与 OpenAI 或 DeepSeek 没有隶属或背书关系。“ChatGPT” 是 OpenAI 的商标，包名仅作描述性使用。
-
-<details>
-<summary>各部分如何组合</summary>
-
-仓库是一个包含两个包的 npm workspace。`dsh-chatgpt-siwc`（根目录）是 DSH 集成外壳：Cordis 插件入口、`siwc-dsh-core` 适配器、设置卡片与浏览器 bundle、不依赖宿主的 `src/discover.ts`、OAuth 与账户存储，以及 CLI。`siwc-core`（`packages/siwc-core`）是可移植引擎：请求 IR、流事件模型与 Responses SSE 翻译器、目录合并与预算工具，以及 Responses 线路构建器。它没有任何宿主导入，也没有任何 `node:*` 导入；其纯 TS 实现的 SHA-256 与 `node:crypto` 逐字节一致，因此 `prompt_cache_key` 在各运行时之间保持稳定。
-
-[兼容性测试](tests/dsh-compat.test.mjs)使用模拟响应检查图片请求、流式输出和错误码，不需要登录 ChatGPT。
-
-</details>
-
-## 状态
-
-本仓库的版本号见 [package.json](package.json)。
-
-可用：SIWC 登录、按 slug 合并的模型发现（离线时回退到缓存目录）、按模型门控的表面图片输入（`input_image` `data:` URL）、按模型的推理力度、`contextBudget` 与 `modelOverrides` 钳制、带 **Cache Hit %**、缓存目录表和被动用量窗口读数的设置卡片，以及上文实测的提示缓存。
-
-未完成事项，直说如下：
-
-- **图片输入按模型生效；文件仍为文本。** 自 2.3.0 起，用户消息中的图片仅会发给目录声明支持图片输入的模型，作为 `input_image`（`data:` URL，支持 PNG/JPEG/WEBP/GIF，单张不超过 20 MiB，单次请求 base64 合计不超过 64 MiB）；其他模型收到宿主的文本占位符。文件和工具结果内的图片仍以文本发送。尚未在线上 API 实测。
-- **Fast 档尚未被证实生效。** 实时 `priority` 探针返回 HTTP `200`，但 `response.created` 报告 `service_tier: 'auto'`，`response.completed` 报告 `service_tier: 'default'`。请求本身发送正确；套餐是否真正采用了它尚未确认。
-- **Ultra 实际推理尚未测试。** 对于声明支持 Ultra 的模型，它会出现在选择器中。
-- **尚无 Codex CLI A/B。** 与 Codex CLI 的同任务缓存对比尚未进行。
-- **孤立锁。** 持有 `accounts.json.lock` 时被杀掉的进程会留下一个锁，在被移除之前会阻塞写入。
-
-## 文档与许可
-
-本节指向其余文档。
-
-- [GitHub Wiki](https://github.com/calisweetleaf/dsh-siwc-native/wiki/Home-zh-CN)：完整的工程参考与证据表（随包副本：[docs/WIKI.zh-CN.md](docs/WIKI.zh-CN.md)）。
-- [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)：每个版本的变更，附源码指针。
-- [SECURITY.zh-CN.md](SECURITY.zh-CN.md)：如何报告漏洞，以及令牌如何处理。
-- [CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md)：如何构建、测试和提交更改。
-- [LICENSE](LICENSE)：MIT。
+本项目与 OpenAI 或 DeepSeek 无隶属关系，也未获其背书。ChatGPT 是 OpenAI 的商标，包名仅用于说明插件用途。

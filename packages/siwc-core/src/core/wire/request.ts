@@ -81,7 +81,7 @@ function assertNoUnsupportedContent(parts: readonly (SiwcInputPart | SiwcAssista
     if (part.kind === 'image' && !textOnly && part.inline !== undefined) {
       if (part.inline.base64.length === 0 || part.inline.mediaType.length === 0) {
         throw new SiwcError(
-          `ChatGPT plan route cannot send an empty image payload (${where}); the request was not sent.`,
+          `Message not sent. The image is empty (${where}). Attach it again.`,
           'UNSUPPORTED_CONTENT',
         )
       }

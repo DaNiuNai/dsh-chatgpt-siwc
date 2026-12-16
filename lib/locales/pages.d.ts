@@ -11,18 +11,18 @@ export declare const pageEn: {
     readonly waitingTitle: "Signing in";
     readonly waitingHeading: "Signing in with ChatGPT";
     readonly waitingAria: "Waiting";
-    readonly waitingBody: "Complete the sign-in in the OpenAI window, and this tab will update.";
-    readonly waitingPassword: "DeepSeek Harness never sees your ChatGPT password.";
+    readonly waitingBody: "Finish signing in on the OpenAI page. This tab will update automatically.";
+    readonly waitingPassword: "Your ChatGPT password stays private. DeepSeek Harness can’t see it.";
     readonly successTitle: "Signed in";
     readonly successHeading: "You're signed in";
-    readonly planActiveLead: "Using ChatGPT plan";
-    readonly planActiveBody: " — eligible requests in DeepSeek Harness now draw on your ChatGPT plan.";
-    readonly planMissing: "Identity signed in, but ChatGPT plan usage was not granted. Sign in again and approve plan usage to run models.";
-    readonly firstTimeHint: "You can review usage and set a per-app cap any time in ChatGPT settings under Usage.";
+    readonly planActiveLead: "Plan access granted.";
+    readonly planActiveBody: " Chats through this plugin count toward your ChatGPT plan limits.";
+    readonly planMissing: "This app still needs permission to use your ChatGPT plan. Sign in again and allow plan access to start chatting.";
+    readonly firstTimeHint: "Open Usage in ChatGPT settings to check your usage or set a limit for this app.";
     readonly successClose: "You can close this tab and return to DeepSeek Harness.";
     readonly errorTitle: "Sign-in failed";
     readonly errorHeading: "Sign-in didn't complete";
-    readonly errorRetry: "Return to DeepSeek Harness and run the sign-in again.";
+    readonly errorRetry: "Return to DeepSeek Harness to try again.";
 };
 /** Every key the sign-in pages' dictionary carries. */
 export type PageMessageKey = keyof typeof pageEn;

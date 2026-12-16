@@ -17,7 +17,7 @@ export interface SseEvent {
 
 export class SseIdleTimeoutError extends Error {
   constructor(readonly timeoutMs: number) {
-    super(`the Responses stream was idle for ${timeoutMs} ms`)
+    super(`ChatGPT stopped sending data for ${timeoutMs} ms. The reply may be incomplete.`)
     this.name = 'SseIdleTimeoutError'
   }
 }

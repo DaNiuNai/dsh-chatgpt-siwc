@@ -46,7 +46,7 @@ import type {
 } from '@deepseek-ai/dsh-llm'
 import { tokenApiUrl } from './api-origin.ts'
 import { API_BASE_URL } from '#siwc-lib/constants'
-import { describeSubscriptionError, isSubscriptionError, isUsageLimitError, SiwcError } from '#siwc-lib/errors'
+import { describeSubscriptionError, errorText, localizeError, isSubscriptionError, isUsageLimitError, SiwcError } from '#siwc-lib/errors'
 import { ensureAccessToken, fetchModels, modelCatalogEndpoint } from './oauth.ts'
 import { replayKey, SERIALIZABLE_INPUT_MODALITIES, serializeRequest } from './serialize.ts'
 import type { SerializeImages } from './serialize.ts'
@@ -179,8 +179,8 @@ function composeSignal(caller: AbortSignal | undefined, internal: AbortSignal): 
  */
 function preHeaderFailure(err: unknown, timedOut: boolean, timeoutMs: number): LlmError {
   return timedOut
-    ? new LlmError(`timed out after ${timeoutMs} ms waiting for the Responses HTTP headers`, 'TIMEOUT', { cause: err })
-    : new LlmError('could not connect to the Responses API before receiving HTTP headers', 'TRANSPORT', { cause: err })
+    ? new LlmError(`ChatGPT didn’t respond within ${timeoutMs} ms. Check your connection.`, 'TIMEOUT', { cause: err })
+    : new LlmError('Couldn’t connect to ChatGPT. Check your connection.', 'TRANSPORT', { cause: err })
 }
 
 /** Map any failure onto the harness error vocabulary. */
@@ -197,12 +197,12 @@ function toLlmError(err: unknown): LlmError {
     }
     if (err.code === 'REAUTH_REQUIRED' || err.code === 'MISSING_CREDENTIAL') {
       return new LlmError(
-        'ChatGPT sign-in is missing or no longer valid. Run `dsh-chatgpt-siwc login` (or sign in from the harness settings) and try again.',
+        errorText('signInMissing', 'en'),
         'AUTH',
         { cause: err },
       )
     }
-    return new LlmError(err.message, siwcFailureCode(err.code), {
+    return new LlmError(localizeError(err, 'en'), siwcFailureCode(err.code), {
       cause: err,
       ...(err.retryAfterMs !== undefined ? { providerRetryAfterMs: err.retryAfterMs } : {}),
     })
@@ -222,20 +222,20 @@ function providerError(code: string | undefined, message: string | undefined, st
   }
   if (isContextWindowExceededError([code, message].filter(part => part !== undefined && part.length > 0).join(' '))) {
     return new LlmError(
-      message || 'the request exceeded the model context window',
+      message || errorText('contextExceeded', 'en'),
       CONTEXT_WINDOW_EXCEEDED_CODE,
       status ? { status } : undefined,
     )
   }
   if (isQuotaExceededError([code, message].filter(part => part !== undefined && part.length > 0).join(' '))) {
     return new LlmError(
-      message || 'the account quota or balance is exhausted',
+      message || errorText('quotaExceeded', 'en'),
       QUOTA_EXCEEDED_CODE,
       status ? { status } : undefined,
     )
   }
   return new LlmError(
-    message || (code ? `the provider reported an error (${code})` : 'the provider reported an error'),
+    message || (code ? `ChatGPT couldn’t complete the request (${code}).` : errorText('providerReportedError', 'en')),
     providerFailureCode(code, status),
     status ? { status } : undefined,
   )
@@ -525,7 +525,7 @@ export class ChatGptSiwcAdapter extends LlmAdapter {
       )
       if (offload > 0) {
         throw new LlmError(
-          `This request carries more image data than the ChatGPT plan route accepts; ${offload} older image(s) must be offloaded.`,
+          `This conversation exceeds the image limit. Leave out the ${offload} oldest ${offload === 1 ? 'image' : 'images'} and try again.`,
           IMAGE_OFFLOAD_REQUIRED_CODE,
           { offloadImages: offload },
         )
@@ -599,7 +599,7 @@ export class ChatGptSiwcAdapter extends LlmAdapter {
   async *stream(options: GenerateOptions): AsyncIterable<StreamChunk> {
     const finishAborted = (): StreamChunk => ({
       type: 'finish',
-      reason: { kind: 'aborted', failure: { message: 'the call was aborted', code: 'ABORTED' } },
+      reason: { kind: 'aborted', failure: { message: errorText('callAborted', 'en'), code: 'ABORTED' } },
     })
     if (options.signal?.aborted) {
       yield finishAborted()
@@ -626,7 +626,7 @@ export class ChatGptSiwcAdapter extends LlmAdapter {
     }
     if (!planGranted(auth.account)) {
       throw new LlmError(
-        'this ChatGPT account is signed in, but plan usage was not granted for this app. Check the app\'s plan access and per-app cap in ChatGPT settings (Manage usage), then sign in again.',
+        errorText('planNotGrantedForApp', 'en'),
         'AUTH',
       )
     }
@@ -643,7 +643,7 @@ export class ChatGptSiwcAdapter extends LlmAdapter {
       // model does not support is omitted so the model uses its own default
       // instead of breaking the call (P3 per-model effort resolution).
       if (explicitEffort !== undefined) {
-        throw new LlmError(`unsupported reasoning effort "${effort}"`, 'UNSUPPORTED_REASONING_EFFORT')
+        throw new LlmError(errorText('configUnsupportedEffort', 'en', { effort }), 'UNSUPPORTED_REASONING_EFFORT')
       }
       effort = undefined
     }
@@ -807,7 +807,7 @@ export class ChatGptSiwcAdapter extends LlmAdapter {
     }
     // The provider accepted the request and then sent no body at all. That is a
     // malformed response, not a refused admission, and it is not retryable.
-    if (response.body === null) throw new LlmError('the Responses API returned no stream body', 'MALFORMED_RESPONSE')
+    if (response.body === null) throw new LlmError('ChatGPT returned an empty reply. Please try again.', 'MALFORMED_RESPONSE')
 
     const translator = new ResponsesTranslator({ replayKey: key })
     let lastUsage: SiwcUsage | undefined
@@ -836,7 +836,7 @@ export class ChatGptSiwcAdapter extends LlmAdapter {
             yield {
               type: 'finish',
               reason: ev.reason === 'aborted'
-                ? { kind: 'aborted', failure: { message: 'the call was aborted', code: 'ABORTED' } }
+                ? { kind: 'aborted', failure: { message: errorText('callAborted', 'en'), code: 'ABORTED' } }
                 : { kind: ev.reason },
               ...(ev.replay !== undefined ? { replayState: toReplayEnvelope(ev.replay) } : {}),
             }
@@ -874,6 +874,6 @@ export class ChatGptSiwcAdapter extends LlmAdapter {
     translator.end()
     const closed = translator.terminalError
     if (closed !== undefined) throw toLlmError(streamErrorToLlm(closed))
-    throw new LlmError('the Responses stream ended without a terminal event', 'TRANSPORT')
+    throw new LlmError(errorText('streamNoTerminal', 'en'), 'TRANSPORT')
   }
 }

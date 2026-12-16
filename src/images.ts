@@ -132,11 +132,11 @@ export function siwcImageRequestTarget(ref: Pick<SiwcImageRef, 'width' | 'height
 export function assertImageRef(value: unknown): SiwcImageRef {
   const ref = value as Partial<SiwcImageRef> | undefined
   if (ref === null || typeof ref !== 'object' || typeof ref.attachmentId !== 'string' || ref.attachmentId.length === 0) {
-    throw new ImageInputError('ChatGPT image input needs a durable image attachment reference; the request was not sent.', 'UNSUPPORTED_CONTENT')
+    throw new ImageInputError('Message not sent. The image attachment is missing. Attach it again.', 'UNSUPPORTED_CONTENT')
   }
   if (!isSupportedImageMediaType(ref.mediaType)) {
     throw new ImageInputError(
-      `ChatGPT image input supports PNG, JPEG, WEBP and GIF only; attachment ${imageLabel(ref as SiwcImageRef)} is ${String(ref.mediaType)}. The request was not sent.`,
+      `Message not sent. Image ${imageLabel(ref as SiwcImageRef)} uses an unsupported format (${String(ref.mediaType)}). Use PNG, JPEG, WebP or GIF.`,
       'UNSUPPORTED_CONTENT',
     )
   }
@@ -152,24 +152,24 @@ export function validateImageVersion(ref: SiwcImageRef, version: { data: unknown
   const label = imageLabel(ref)
   const data = version.data
   if (!(data instanceof Uint8Array) || data.byteLength === 0) {
-    throw new ImageInputError(`The attachment service returned no bytes for image ${label}; the request was not sent.`, 'ATTACHMENT_READ_FAILED')
+    throw new ImageInputError(`Message not sent. Image ${label} is empty. Attach it again.`, 'ATTACHMENT_READ_FAILED')
   }
   if (!isSupportedImageMediaType(version.mediaType)) {
     throw new ImageInputError(
-      `ChatGPT image input supports PNG, JPEG, WEBP and GIF only; image ${label} was prepared as ${String(version.mediaType)}. The request was not sent.`,
+      `Message not sent. Image ${label} was converted to an unsupported format (${String(version.mediaType)}). Use PNG, JPEG, WebP or GIF.`,
       'UNSUPPORTED_CONTENT',
     )
   }
   if (data.byteLength > MAX_IMAGE_BYTES) {
     throw new ImageInputError(
-      `Image ${label} is ${data.byteLength} bytes after re-encoding; this route sends at most ${MAX_IMAGE_BYTES} bytes per image. Attach a smaller image. The request was not sent.`,
+      `Message not sent. Image ${label} is too large. Reduce it to ${MAX_IMAGE_BYTES / 1024 / 1024} MiB or less and try again.`,
       'UNSUPPORTED_CONTENT',
     )
   }
   const sniffed = sniffImageMediaType(data)
   if (sniffed !== version.mediaType) {
     throw new ImageInputError(
-      `Image ${label} is labeled ${version.mediaType} but its bytes ${sniffed === undefined ? 'are not a supported image format' : `are ${sniffed}`}; the request was not sent.`,
+      `Message not sent. Image ${label} doesn’t match its format (${version.mediaType}). Save it as PNG or JPEG and attach it again.`,
       'UNSUPPORTED_CONTENT',
     )
   }
@@ -193,7 +193,7 @@ export async function prepareImageVersions(
   if (refs.length === 0) return prepared
   if (reader === undefined || (typeof reader.readImageRequest !== 'function' && typeof reader.readImage !== 'function')) {
     throw new ImageInputError(
-      'ChatGPT image input needs the harness attachment service, which this composition does not provide; the request was not sent.',
+      'Message not sent. DSH can’t read attachments right now. Remove the image or enable the attachment service.',
       'UNSUPPORTED_CONTENT',
     )
   }
@@ -211,7 +211,7 @@ export async function prepareImageVersions(
     } catch (error) {
       if (signal?.aborted) throw error
       // The store's own message may name a host path; keep it out of the model-facing error.
-      throw new ImageInputError(`Image ${imageLabel(ref)} could not be read or verified by the attachment service; the request was not sent.`, 'ATTACHMENT_READ_FAILED')
+      throw new ImageInputError(`Message not sent. DSH couldn’t read or verify image ${imageLabel(ref)}. Attach it again.`, 'ATTACHMENT_READ_FAILED')
     }
     prepared.set(ref.attachmentId, validateImageVersion(ref, version))
   }

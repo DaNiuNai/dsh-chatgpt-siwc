@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "ChatGPT (Sign in with ChatGPT)",
-    "description": "Use your own ChatGPT plan as a DeepSeek Harness model provider via OpenAI's Sign in with ChatGPT flow. Sign in from the plugin card, approve plan access, discover available models, and start chatting. If the local callback is unreachable, copy the sign-in URL and paste the callback URL back into the card.",
+    "title": "Sign in with ChatGPT",
+    "description": "Use your ChatGPT plan in DeepSeek Harness. Sign in, allow the plugin to use your plan, then choose a model and start chatting.",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -27,6 +27,13 @@ import { matchErrorMessage } from '#siwc-lib/locales/errors'
 
 type T = (key: SiwcCardLocaleKey, params?: Record<string, unknown>) => string
 
+function effortLabels(t: T): Record<typeof RESPONSES_EFFORTS[number], string> {
+  return {
+    none: t('effortNone'), minimal: t('effortMinimal'), low: t('effortLow'), medium: t('effortMedium'),
+    high: t('effortHigh'), xhigh: t('effortXHigh'), max: t('effortMax'), ultra: t('effortUltra'),
+  }
+}
+
 /**
  * The account error line in the active locale: the plugin's own errors render
  * from the registered dictionary; anything else (provider text) as given.
@@ -54,6 +61,7 @@ function stageKey(stage: keyof typeof STAGE_KEYS): (typeof STAGE_KEYS)[keyof typ
 
 export function SiwcAccountPanel({ t, state, face }: { t: T; state: import('./account-controller.ts').AccountState; face: SiwcCardProps }) {
   const status = state.status
+  const levels: Record<string, string> = effortLabels(t)
   const pending = status?.attempt?.phase === 'waiting'
   const [pastedCallbackUrl, setPastedCallbackUrl] = useState('')
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
@@ -123,7 +131,7 @@ export function SiwcAccountPanel({ t, state, face }: { t: T; state: import('./ac
                   <td><code>{model.slug}</code>{model.displayName !== model.slug ? ` (${model.displayName})` : ''}</td>
                   <td>{model.contextWindow !== undefined ? model.contextWindow.toLocaleString() : '—'}</td>
                   <td>{model.maxContextWindow !== undefined ? model.maxContextWindow.toLocaleString() : '—'}</td>
-                  <td>{model.efforts.length > 0 ? model.efforts.join(', ') : '—'}</td>
+                  <td>{model.efforts.length > 0 ? model.efforts.map(id => Object.hasOwn(levels, id) ? levels[id] : id).join(', ') : '—'}</td>
                   <td>
                     {model.fastAvailable ? <span className="siwc-tier-badge">{t('catalogFastBadge')}</span> : null}
                     {model.visibility === 'hide' ? <span className="siwc-hidden-badge">{t('catalogHiddenBadge')}</span> : null}
@@ -187,7 +195,7 @@ export function SiwcAccountPanel({ t, state, face }: { t: T; state: import('./ac
       </div>
     ) : null}
     {status?.attempt?.phase === 'failed' && !state.message && !state.messageKey ? <p role="alert" className="siwc-account-error">{failure ? t(errorLocaleKey(failure.key), failure.params) : t('signInFailed')}</p> : null}
-    {status?.attempt?.phase === 'failed' && status.attempt.stage ? <p className="siwc-account-stage">{t('failedAt', { stage: t(stageKey(status.attempt.stage)) })}{status.attempt.code ? ` · ${status.attempt.code}` : ''}</p> : null}
+    {status?.attempt?.phase === 'failed' && status.attempt.stage ? <p className="siwc-account-stage">{t('failedAt', { stage: t(stageKey(status.attempt.stage)) })}{status.attempt.code && failure?.key !== 'signInFailedCode' ? ` · ${status.attempt.code}` : ''}</p> : null}
     {state.message || state.messageKey ? <p role="alert" className="siwc-account-error">{accountErrorText(t, state)}</p> : null}
     {state.confirmSignOut ? <div className="siwc-signout-confirm"><strong>{t('signOutConfirmTitle')}</strong><p>{t('signOutConfirmBody')}</p><button onClick={face.cancelSignOut}>{t('keepConnected')}</button><button onClick={face.signOut} disabled={state.busy}>{t('signOut')}</button></div> : null}
     <footer>{status?.account?.accessTokenExpiresAt ? <span>{t('tokenRefreshes')} <time dateTime={status.account.accessTokenExpiresAt}>{new Date(status.account.accessTokenExpiresAt).toLocaleString()}</time></span> : null}<button type="button" onClick={face.refresh} disabled={state.loading || state.busy}>{t('refresh')}</button>{!pending && (!status?.signedIn || status.account) ? <button type="button" onClick={face.signIn} disabled={state.busy}>{state.busy ? t('working') : status?.signedIn ? t('reauthorize') : t('signIn')}</button> : null}{status?.signedIn && !state.confirmSignOut && !pending ? <button type="button" onClick={face.requestSignOut} disabled={state.busy}>{t('signOut')}</button> : null}</footer>
@@ -238,6 +246,7 @@ function SiwcConfigForm(props: { t: T; state: SiwcCardState; face: SiwcCardActio
         hint={t('effortHint')}
         defaultLabel={t('effortDefault')}
         options={RESPONSES_EFFORTS}
+        optionLabels={effortLabels(t)}
         state={state.reasoningEffort}
         disabled={disabled}
         overriddenLabel={t('overridden')}
@@ -527,8 +536,8 @@ function UsageWindowPanel({ t, window: win }: { t: T; window: NonNullable<NonNul
         <span>{t('usageWindowCaptured', { time: new Date(win.capturedAt).toLocaleString() })}</span>
       </div>
       <div className="siwc-usage-window-grid">
-        {win.primary ? <div><span>{t('usageWindowPrimary')}:</span> <span>{formatBucketSummary(t, win.primary)}</span></div> : null}
-        {win.secondary ? <div><span>{t('usageWindowSecondary')}:</span> <span>{formatBucketSummary(t, win.secondary)}</span></div> : null}
+        {win.primary ? <div><span>{t('usageWindowPrimary')}</span> · <span>{formatBucketSummary(t, win.primary)}</span></div> : null}
+        {win.secondary ? <div><span>{t('usageWindowSecondary')}</span> · <span>{formatBucketSummary(t, win.secondary)}</span></div> : null}
         {!win.primary && !win.secondary && headerEntries.length > 0
           ? headerEntries.map(([k, v]) => <div key={k}><code>{k}</code> <span>{v}</span></div>)
           : null}

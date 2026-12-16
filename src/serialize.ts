@@ -47,7 +47,7 @@ import { LlmError, fileHandleText, offloadedImageText, requestImageHandleText, t
 import type { ContentBlock, GenerateOptions, Message, ModelModality } from '@deepseek-ai/dsh-llm'
 import { createHash } from 'node:crypto'
 import { fromLlmFailure } from './llm-error.ts'
-import { SiwcError } from '#siwc-lib/errors'
+import { localizeError, SiwcError } from '#siwc-lib/errors'
 import { setHasher } from '#siwc-lib/hasher'
 import { buildResponsesRequest } from '#siwc-lib/core/wire/request'
 import type { ResponsesRequest } from '#siwc-lib/core/wire/request'
@@ -124,7 +124,7 @@ function inputParts(blocks: readonly InputBlock[], images?: SerializeImages): Si
       const version = images.get(id)
       if (version === undefined) {
         // The adapter prepares every surface occurrence; a gap is a defect, never a silent drop.
-        throw new LlmError(`ChatGPT image input was not prepared for attachment ${id.slice(0, 15)}; the request was not sent.`, 'UNSUPPORTED_CONTENT')
+        throw new LlmError(`Message not sent. Couldn’t prepare image ${id.slice(0, 15)}. Attach it again.`, 'UNSUPPORTED_CONTENT')
       }
       pushProjectedText(parts, requestImageHandleText(block.attachment, version))
       parts.push({ kind: 'image', ref: id, inline: { mediaType: version.mediaType, base64: version.base64 } })
@@ -221,7 +221,7 @@ export function serializeRequest(
   try {
     return buildResponsesRequest(request)
   } catch (error) {
-    if (error instanceof SiwcError) throw fromLlmFailure({ message: error.message, code: error.code })
+    if (error instanceof SiwcError) throw fromLlmFailure({ message: localizeError(error, 'en'), code: error.code })
     throw error
   }
 }

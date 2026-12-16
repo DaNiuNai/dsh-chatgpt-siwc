@@ -12,7 +12,7 @@
 
 import { filterVisibleCatalogModels, mergeCatalogModels } from '#siwc-lib/catalog'
 import { DEFAULT_AGENT_NAME_HINT, PREFERRED_CALLBACK_PORT } from '#siwc-lib/constants'
-import { SiwcError } from '#siwc-lib/errors'
+import { SiwcError, localizeMessage } from '#siwc-lib/errors'
 import type { Locale } from '#siwc-lib/i18n'
 import type { CatalogModel, SiwcAccountsStore } from '#siwc-lib/store-types'
 import { doctorReport, loadedIdentity } from './doctor.ts'
@@ -191,16 +191,16 @@ export const SIWC_DISCOVERY_PARAMETERS_SCHEMA: SiwcJsonSchemaNode = {
     action: {
       type: 'string',
       enum: ['all', 'status', 'models'],
-      description: 'What to inspect: status, models, or all (default: all).',
+      description: 'Check status, models, or both (all by default).',
     },
     refresh: {
       type: 'boolean',
-      description: 'When true and signed in with plan grant, refresh the live model catalog from /v1/models; defaults to false (cache only).',
+      description: 'Set to true to update the model list from ChatGPT. Requires sign-in and plan access. The default uses the saved list.',
     },
     lang: {
       type: 'string',
       enum: ['en', 'zh'],
-      description: 'Summary language: en or zh (default: en).',
+      description: 'Use zh for Chinese or en for English (default).',
     },
   },
   additionalProperties: false,
@@ -317,7 +317,7 @@ export const SIWC_DISCOVERY_OUTPUT_SCHEMA: SiwcJsonSchemaNode = {
 function throwIfAborted(signal?: AbortSignal): void {
   if (!signal?.aborted) return
   if (typeof signal.throwIfAborted === 'function') signal.throwIfAborted()
-  throw new SiwcError('SIWC discovery aborted', 'ABORTED')
+  throw new SiwcError('ChatGPT check cancelled.', 'ABORTED')
 }
 
 function resolveValue<T>(source: T | (() => T)): T {
@@ -389,42 +389,47 @@ function buildSummary(input: {
   accountsCount: number
   modelSource: 'live' | 'cache' | 'none'
   modelCount: number
+  port: number
   portFree: boolean
   notesEn: string[]
   notesZh: string[]
 }): { en: string; zh: string } {
   const authEn = !input.signedIn
-    ? 'not signed in'
+    ? 'Signed out'
     : input.planGranted
-      ? `signed in with plan usage granted (${input.accountsCount} account${input.accountsCount === 1 ? '' : 's'})`
-      : 'signed in (identity only; plan usage not granted)'
+      ? 'Signed in with plan access'
+      : 'Signed in without plan access'
   const authZh = !input.signedIn
     ? '未登录'
     : input.planGranted
-      ? `已登录且已授予套餐用量（${input.accountsCount} 个账户）`
-      : '已登录（仅完成身份登录，未授予套餐用量）'
+      ? '已登录，已授权使用套餐'
+      : '已登录，尚未授权使用套餐'
 
+  const sourceEn = { live: ' from ChatGPT', cache: ' saved locally', none: '' }
+  const sourceZh = { live: '（来自 ChatGPT）', cache: '（来自本机记录）', none: '' }
   const modelsEn = input.action === 'status'
-    ? 'model catalog skipped (action=status)'
-    : input.modelCount > 0
-      ? `${input.modelCount} model${input.modelCount === 1 ? '' : 's'} (${input.modelSource})`
-      : 'no cached models'
-  const sourceZh = input.modelSource === 'live' ? '实时刷新' : input.modelSource === 'cache' ? '本地缓存' : '无'
+    ? 'Model list not checked'
+    : `${input.modelCount} model${input.modelCount === 1 ? '' : 's'}${sourceEn[input.modelSource]}`
   const modelsZh = input.action === 'status'
-    ? '已跳过模型目录检查（action=status）'
-    : input.modelCount > 0
-      ? `${input.modelCount} 个模型（来源：${sourceZh}）`
-      : '暂无缓存模型'
+    ? '未检查模型列表'
+    : `共 ${input.modelCount} 个模型${sourceZh[input.modelSource]}`
 
-  const portEn = input.portFree ? 'callback port free' : 'callback port busy'
-  const portZh = input.portFree ? '回调端口空闲' : '回调端口被占用'
-
-  const baseEn = `dsh-chatgpt-siwc ${input.version} on route "${input.provider}": ${authEn}; ${modelsEn}; ${portEn}.`
-  const baseZh = `dsh-chatgpt-siwc ${input.version}（提供方路由“${input.provider}”）：${authZh}；${modelsZh}；${portZh}。`
-
+  const plugin = `dsh-chatgpt-siwc ${input.version}`
   return {
-    en: input.notesEn.length === 0 ? baseEn : `${baseEn} ${input.notesEn.join(' ')}`,
-    zh: input.notesZh.length === 0 ? baseZh : `${baseZh} ${input.notesZh.join(' ')}`,
+    en: [
+      `${plugin} · Provider ${input.provider}`,
+      `${authEn} · ${input.accountsCount} local account${input.accountsCount === 1 ? '' : 's'}`,
+      `Preferred sign-in port ${input.port} is ${input.portFree ? 'available' : 'unavailable'}.`,
+      modelsEn,
+      ...input.notesEn,
+    ].join('\n'),
+    zh: [
+      `${plugin} · 模型服务 ${input.provider}`,
+      `${authZh} · 本机共 ${input.accountsCount} 个账户`,
+      `首选登录端口 ${input.port} ${input.portFree ? '可用' : '不可用'}。`,
+      modelsZh,
+      ...input.notesZh,
+    ].join('\n'),
   }
 }
 
@@ -463,8 +468,8 @@ export async function discoverSiwc(options: SiwcDiscoveryOptions = {}): Promise<
   throwIfAborted(signal)
 
   if (accountsError !== undefined) {
-    notesEn.push(`Store diagnostic: ${accountsError}.`)
-    notesZh.push(`账户存储诊断：${accountsError}。`)
+    notesEn.push(`Couldn’t read the account file (${localizeMessage(accountsError, 'en')}).`)
+    notesZh.push(`无法读取账户文件（${localizeMessage(accountsError, 'zh')}）。`)
   }
 
   const signedIn = isSignedIn(active)
@@ -500,8 +505,8 @@ export async function discoverSiwc(options: SiwcDiscoveryOptions = {}): Promise<
       } catch (error: unknown) {
         if (signal?.aborted) throwIfAborted(signal)
         const note = sanitizeNote(error)
-        notesEn.push(`Live model refresh failed (${note}); using cached catalog.`)
-        notesZh.push(`实时刷新模型目录失败（${note}），已回退到本地缓存。`)
+        notesEn.push(`Couldn’t update the model list (${localizeMessage(note, 'en')}). Only previously saved models can appear.`)
+        notesZh.push(`模型列表更新失败（${localizeMessage(note, 'zh')}）。只能显示本机已保存的模型。`)
         if (cachedModels.length > 0) {
           modelSource = 'cache'
           modelUpdatedAt = isoFromEpochMs(active?.modelsFetchedAt)
@@ -514,11 +519,11 @@ export async function discoverSiwc(options: SiwcDiscoveryOptions = {}): Promise<
     } else {
       if (refresh && (!signedIn || !hasPlan)) {
         const reasonEn = !signedIn
-          ? 'Live model refresh skipped because no account is signed in.'
-          : 'Live model refresh skipped because plan usage is not granted.'
+          ? 'Sign in to update the model list.'
+          : 'Sign in again and allow plan access to update the model list.'
         const reasonZh = !signedIn
-          ? '由于尚未登录，已跳过实时刷新模型目录。'
-          : '由于尚未授予套餐用量，已跳过实时刷新模型目录。'
+          ? '请先登录，再更新模型列表。'
+          : '请重新登录并允许使用套餐，再更新模型列表。'
         notesEn.push(reasonEn)
         notesZh.push(reasonZh)
       }
@@ -600,6 +605,7 @@ export async function discoverSiwc(options: SiwcDiscoveryOptions = {}): Promise<
       accountsCount: accounts.length,
       modelSource,
       modelCount: modelItems.length,
+      port: preferredCallbackPort,
       portFree: preferredCallbackPortFree,
       notesEn,
       notesZh,
@@ -626,7 +632,7 @@ function parseToolArgs(args: unknown): { action: SiwcDiscoveryAction; refresh: b
 export function createSiwcDiscoveryTool(deps: SiwcDiscoveryToolDeps): SiwcDiscoveryToolDefinition {
   return {
     name: SIWC_DISCOVERY_TOOL_NAME,
-    description: 'Inspect dsh-chatgpt-siwc plugin identity, token-free sign-in and ChatGPT plan-usage readiness, configured provider route, cached or live ChatGPT models with reasoning efforts, protocol capabilities, and local callback diagnostics without exposing tokens or PII.',
+    description: 'Check the ChatGPT plugin, provider, sign-in, plan access, models, reasoning levels, supported features and local sign-in port. Results omit tokens and account details.',
     parameters: SIWC_DISCOVERY_PARAMETERS_SCHEMA as Record<string, unknown>,
     output: {
       schema: SIWC_DISCOVERY_OUTPUT_SCHEMA,
@@ -654,7 +660,7 @@ export function createSiwcDiscoveryTool(deps: SiwcDiscoveryToolDeps): SiwcDiscov
     presentCall(args: unknown): SiwcGenericCallView {
       return {
         card: 'generic',
-        title: 'Discover SIWC provider & models',
+        title: parseToolArgs(args).lang === 'zh' ? '检查 ChatGPT 账户和模型' : 'Check ChatGPT account and models',
         kind: 'read',
         rawInput: args,
       }
@@ -662,8 +668,8 @@ export function createSiwcDiscoveryTool(deps: SiwcDiscoveryToolDeps): SiwcDiscov
     presentResult(args: unknown, result: SiwcToolResult): SiwcGenericResultView {
       const parsed = parseToolArgs(args)
       const title = result.isError
-        ? (parsed.lang === 'zh' ? 'SIWC 发现失败' : 'SIWC discovery failed')
-        : (parsed.lang === 'zh' ? 'SIWC 提供方与模型发现结果' : 'SIWC provider & model discovery')
+        ? (parsed.lang === 'zh' ? '无法检查 ChatGPT 账户和模型' : 'ChatGPT check failed')
+        : (parsed.lang === 'zh' ? 'ChatGPT 账户和模型' : 'ChatGPT account and models')
       return {
         card: 'generic',
         title,
