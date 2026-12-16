@@ -22,6 +22,7 @@
 import type { Context } from '@deepseek-ai/cordis';
 import Schema from '@deepseek-ai/schemastery';
 import type { ModelOverride } from './adapter.ts';
+import { type InstructionsPlacement } from '#siwc-lib/constants';
 export declare const name = "dsh-chatgpt-siwc";
 /** Services the plugin requires; it loads only while `llm` is present. */
 export declare const inject: string[];
@@ -38,6 +39,8 @@ export interface PluginConfig {
     apiBaseUrl?: string;
     /** Reasoning effort materialized when a call names none. */
     reasoningEffort?: string;
+    /** How to send the leading system prompt. */
+    instructionsPlacement?: InstructionsPlacement;
     /** Per-model metadata corrections (contextWindow / efforts per model id). */
     modelOverrides?: Record<string, ModelOverride>;
     /** Service tier preference (`'default'` omits `service_tier`; `'priority'` requests Fast tier when supported). */
@@ -57,6 +60,7 @@ export interface ResolvedConfig {
     agentNameHint: string;
     apiBaseUrl?: string;
     reasoningEffort?: string;
+    instructionsPlacement: InstructionsPlacement;
     /** Per-model metadata corrections (contextWindow / efforts per model id). */
     modelOverrides?: Record<string, ModelOverride>;
     serviceTier: 'default' | 'priority';
@@ -71,6 +75,7 @@ export declare const Config: Schema<Schemastery.ObjectS<NoInfer<{
     agentNameHint: Schema<string, string, "volatile-defined">;
     apiBaseUrl: Schema<string, string, "volatile">;
     reasoningEffort: Schema<string, string, "volatile">;
+    instructionsPlacement: Schema<"developer" | "auto" | "instructions", "developer" | "auto" | "instructions", "volatile-defined">;
     modelOverrides: Schema<NoInfer<import("@deepseek-ai/cosmokit").Dict<{
         contextWindow?: number | null | undefined;
         efforts?: string[] | null | undefined;
@@ -88,6 +93,7 @@ export declare const Config: Schema<Schemastery.ObjectS<NoInfer<{
     agentNameHint: Schema<string, string, "volatile-defined">;
     apiBaseUrl: Schema<string, string, "volatile">;
     reasoningEffort: Schema<string, string, "volatile">;
+    instructionsPlacement: Schema<"developer" | "auto" | "instructions", "developer" | "auto" | "instructions", "volatile-defined">;
     modelOverrides: Schema<NoInfer<import("@deepseek-ai/cosmokit").Dict<{
         contextWindow?: number | null | undefined;
         efforts?: string[] | null | undefined;
@@ -110,6 +116,7 @@ export { AccountsStore, applyTokens, defaultStorePath, isSignedIn, parseScopes, 
 export type { AccountRecord, AccountsDocument, TokenSet, UsageTotals } from './store.ts';
 export { EFFORT_MAP, serializeRequest } from './serialize.ts';
 export type { ResponsesInputItem, ResponsesRequest } from './serialize.ts';
+export type { InstructionsPlacement } from '#siwc-lib/constants';
 export { ThinkingSmoother } from '#siwc-lib/thinking';
 export type { ThinkingEvent, ThinkingSmootherOptions, ThinkingState, ThinkingStep, ThinkingView } from '#siwc-lib/thinking';
 export type { CallbackOutcome } from './oauth.ts';

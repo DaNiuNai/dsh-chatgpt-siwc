@@ -34,6 +34,8 @@ export interface SiwcUsage {
   inputTokens: number
   /** input_tokens_details.cached_tokens ?? 0. */
   cachedInputTokens: number
+  /** Optional reported writes. Already included in inputTokens. */
+  cacheWriteTokens?: number
   outputTokens: number
   reasoningTokens?: number
   totalTokens?: number

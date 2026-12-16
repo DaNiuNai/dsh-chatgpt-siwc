@@ -35,7 +35,7 @@ import { ChatGptSiwcAdapter, derivedInputModalities, PROVIDER_DISPLAY_NAME } fro
 import { filterVisibleCatalogModels, resolveEffectiveContextWindow } from '#siwc-lib/catalog'
 import type { ModelOverride } from './adapter.ts'
 import { assertTokenApiBase } from './api-origin.ts'
-import { DEFAULT_AGENT_NAME_HINT } from '#siwc-lib/constants'
+import { DEFAULT_AGENT_NAME_HINT, INSTRUCTIONS_PLACEMENTS, type InstructionsPlacement } from '#siwc-lib/constants'
 import { SiwcError } from '#siwc-lib/errors'
 import { EFFORT_MAP } from './serialize.ts'
 import { AccountsStore } from './store.ts'
@@ -63,6 +63,8 @@ export interface PluginConfig {
   apiBaseUrl?: string
   /** Reasoning effort materialized when a call names none. */
   reasoningEffort?: string
+  /** How to send the leading system prompt. */
+  instructionsPlacement?: InstructionsPlacement
   /** Per-model metadata corrections (contextWindow / efforts per model id). */
   modelOverrides?: Record<string, ModelOverride>
   /** Service tier preference (`'default'` omits `service_tier`; `'priority'` requests Fast tier when supported). */
@@ -83,6 +85,7 @@ export interface ResolvedConfig {
   agentNameHint: string
   apiBaseUrl?: string
   reasoningEffort?: string
+  instructionsPlacement: InstructionsPlacement
   /** Per-model metadata corrections (contextWindow / efforts per model id). */
   modelOverrides?: Record<string, ModelOverride>
   serviceTier: 'default' | 'priority'
@@ -106,6 +109,7 @@ function resolveConfig(raw: PluginConfig): ResolvedConfig {
       : DEFAULT_AGENT_NAME_HINT,
     ...config.apiBaseUrl === undefined ? {} : { apiBaseUrl: config.apiBaseUrl },
     ...config.reasoningEffort === undefined ? {} : { reasoningEffort: config.reasoningEffort },
+    instructionsPlacement: config.instructionsPlacement ?? 'auto',
     ...config.modelOverrides === undefined ? {} : { modelOverrides: config.modelOverrides },
     serviceTier: config.serviceTier ?? 'default',
     ...config.contextBudget === undefined ? {} : { contextBudget: config.contextBudget },
@@ -120,6 +124,7 @@ export const Config = Schema.object({
   agentNameHint: Schema.string().default(DEFAULT_AGENT_NAME_HINT).volatile(),
   apiBaseUrl: Schema.string().volatile(),
   reasoningEffort: Schema.string().volatile(),
+  instructionsPlacement: Schema.union(INSTRUCTIONS_PLACEMENTS.map(value => Schema.const(value))).default('auto').volatile(),
   modelOverrides: Schema.dict(Schema.object({ contextWindow: Schema.number(), efforts: Schema.array(Schema.string()) })).volatile(),
   serviceTier: Schema.union([Schema.const('default'), Schema.const('priority')]).default('default').volatile(),
   contextBudget: Schema.number().volatile(),
@@ -134,6 +139,9 @@ function validateConfig(value: ResolvedConfig): void {
   if (value.agentNameHint.trim().length === 0) throw new SiwcError('app name must not be empty', 'INVALID_CONFIG')
   if (value.reasoningEffort !== undefined && !Object.hasOwn(EFFORT_MAP, value.reasoningEffort)) {
     throw new SiwcError(`unsupported reasoning effort "${value.reasoningEffort}"`, 'INVALID_CONFIG')
+  }
+  if (value.instructionsPlacement !== undefined && !INSTRUCTIONS_PLACEMENTS.includes(value.instructionsPlacement)) {
+    throw new SiwcError('unsupported instructions placement', 'INVALID_CONFIG')
   }
   if (value.modelOverrides !== undefined) {
     for (const [model, override] of Object.entries(value.modelOverrides)) {
@@ -180,6 +188,7 @@ export function apply(ctx: Context, config: PluginConfig = {}): void {
     store: () => store(),
     apiBaseUrl: () => current().apiBaseUrl,
     reasoningEffort: () => current().reasoningEffort,
+    instructionsPlacement: () => current().instructionsPlacement,
     modelOverrides: () => current().modelOverrides,
     serviceTier: () => current().serviceTier,
     contextBudget: () => current().contextBudget,
@@ -370,15 +379,10 @@ export type { AccountRecord, AccountsDocument, TokenSet, UsageTotals } from './s
 
 export { EFFORT_MAP, serializeRequest } from './serialize.ts'
 export type { ResponsesInputItem, ResponsesRequest } from './serialize.ts'
+export type { InstructionsPlacement } from '#siwc-lib/constants'
 
 export { ThinkingSmoother } from '#siwc-lib/thinking'
 export type { ThinkingEvent, ThinkingSmootherOptions, ThinkingState, ThinkingStep, ThinkingView } from '#siwc-lib/thinking'
-
-
-
-// The cache-probe harness is a dev-only research tool, not part of the plugin's
-// public API. Dev scripts import it directly from './probe.ts' (see
-// scripts/probe-wire.mjs); it is excluded from the published package.
 
 export type { CallbackOutcome } from './oauth.ts'
 

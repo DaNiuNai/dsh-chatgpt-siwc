@@ -111,6 +111,7 @@ Replace `MODEL_ID` with an ID from your model list. If you only want to limit co
 | `provider` | `siwc-dsh-core` | Name DSH uses to find this provider. |
 | `agentNameHint` | `DSH SIWC` | App name shown when you first approve access. |
 | `reasoningEffort` | Unset | Default reasoning effort. An explicit request for an unsupported level fails. |
+| `instructionsPlacement` | `auto` | Selects system prompt placement by model version. Choose `instructions` to restore the top-level field or `developer` to force the joined prompt into the first developer message. |
 | `serviceTier` | `default` | Omits `service_tier` by default. With `priority`, the plugin requests Fast only on supported models. If the service returns HTTP 400 for that field, the plugin retries once without it. |
 | `contextBudget` | Unset | Context limit across models. |
 | `modelOverrides` | Unset | A model’s `contextWindow` takes priority over `contextBudget` up to the model’s own limit. `efforts` supplies missing reasoning levels. |
@@ -163,6 +164,10 @@ If DSH has the tools service enabled, you can also check sign-in and models with
 ## Cache evidence
 
 The plugin resends the conversation with each request. The cache hit rate is the share of input tokens that can be reused. The plugin calculates it as `cacheReadTokens / (inputTokens + cacheReadTokens)`. Your results will vary.
+
+**Starting with GPT-6.2**, top-level `instructions` follow `input`, beyond the cache breakpoints. Auto mode joins leading system messages into the first `developer` message so they are [eligible for prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching/#how-prefix-matching-works). Older models, unrecognized IDs and one-shot calls with nonempty `options.system` keep top-level instructions. Later updates stay in place.
+
+An upgrade or placement change can cause a cold start for an existing session. To roll back, choose **Top-level instructions** under **System prompt placement**. Run `node scripts/probe-prompt-cache.mjs` from a source checkout to check both paths offline without credentials or network. See the [comparison probe](docs/WIKI.md#instruction-cache-probe). The historical results below do not measure this change.
 
 Two live DSH sessions with [version 2.2.0](CHANGELOG.md) gave the following results.
 

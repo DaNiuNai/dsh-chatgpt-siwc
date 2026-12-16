@@ -4,7 +4,7 @@ wiki:
   repo: calisweetleaf/dsh-siwc-native
   lang: en                      # canonical source language; translations point back here
   source_commit: e1b88ea        # main at v2.1.0; 2.2.0 prepared on top of v2.1.0
-  updated: 2026-12-02
+  updated: 2026-12-16
   translations:
     zh-CN: WIKI.zh-CN.md        # each translation stores the full-bytes sha256 of this file in its own header
   publish_as: Home.md           # name inside calisweetleaf/dsh-siwc-native.wiki.git (zh-CN -> Home-zh-CN.md); sync rewrites WIKI*.md and ../ links
@@ -18,7 +18,7 @@ section that does not answer a reader question for this repo.
 
 **English** | [简体中文](WIKI.zh-CN.md)
 
-A DeepSeek Harness (DSH) plugin that serves model calls from your own ChatGPT Plus/Pro plan through the official Sign in with ChatGPT (SIWC) flow: dynamic OAuth registration, then the public Responses API with the issued OAuth access token. It is for DSH users who want their ChatGPT subscription — not an API key, not a Codex login — as a provider inside the harness. The one thing it does that its neighbours do not: it treats the plan route as a contract to be enforced in code, not a vibe — live model discovery with merge-per-slug capability retention, per-model efforts taken from the catalog, and deterministic prompt-cache behaviour (a `session-id` header carrying the same value as `prompt_cache_key`, a system prompt that stops rewriting itself mid-conversation, and encrypted reasoning replayed instead of re-reasoned) achieving **96.8–98% cache hit rates in live DSH sessions**.
+This DeepSeek Harness (DSH) plugin uses your ChatGPT plan through the official Sign in with ChatGPT (SIWC) flow. It registers an OAuth app dynamically and calls the public Responses API with the issued access token. The account catalog supplies models and reasoning efforts. Historical session hit rates and the [instruction cache probe](#instruction-cache-probe) measure different aspects of reuse.
 
 | | |
 | --- | --- |
@@ -55,9 +55,9 @@ The failure modes this plugin is built against, precisely:
 
 | Problem | Usual approach | What dsh-chatgpt-siwc does instead | Evidence |
 | --- | --- | --- | --- |
-| The plan route silently burns tokens | Send `prompt_cache_key` in the body and assume the backend routes on it | Sends the same value as a `session-id` request header too, because the backend pins cache affinity on the header, not the body key | `packages/siwc-core/src/core/engine/client.ts` (`buildRequestInit`); `tests/prompt-cache.test.ts`; live DSH sessions: **98%** at 10,353,568 tokens and **96.8%** at 17,641,483 tokens |
-| The system prompt rewrites itself every turn, nuking the cache | Fold every system message into `instructions` | Declares `systemPromptUpdate: 'in-history'`; only leading system messages become `instructions`, later ones stay in place as developer items | `src/adapter.ts` (`resolveModel`); `src/serialize.ts`; `tests/prompt-cache.test.ts` ("keeps a mid-conversation system prompt in place instead of rewriting instructions") |
-| The model re-reasons from scratch on every tool round trip | `store: false` with no replay | Asks for `reasoning.encrypted_content` and replays completed reasoning items before their tool calls, keyed to the account + model | `src/serialize.ts` (`replayKey`, `replayBlocksFor`); `tests/prompt-cache.test.ts` ("round-trips encrypted reasoning through the host assembler and replays it before the tool call") |
+| Inconsistent session identity | Generate a fresh key each turn | Share one stable value between the `session-id` header and `prompt_cache_key` | `buildRequestInit` in `packages/siwc-core/src/core/engine/client.ts` and `tests/prompt-cache.test.mjs` |
+| The system prompt rewrites itself every turn, nuking the cache | Fold every system message into `instructions` | Declares `systemPromptUpdate: 'in-history'`; only consecutive leading system messages are joined, later updates stay in place as developer items | `src/adapter.ts` (`resolveModel`); `src/serialize.ts`; `tests/prompt-cache.test.mjs` ("keeps a mid-conversation system prompt in place instead of rewriting instructions") |
+| The model re-reasons from scratch on every tool round trip | `store: false` with no replay | Asks for `reasoning.encrypted_content` and replays completed reasoning items before their tool calls, keyed to the account + model | `src/serialize.ts` (`replayKey`, `replayBlocksFor`); `tests/prompt-cache.test.mjs` ("round-trips encrypted reasoning through the host assembler and replays it before the tool call") |
 | Static model lists go stale; thin refreshes erase capabilities | Hardcode models/efforts or overwrite catalog on refresh | Live `GET /v1/models` merged per slug (`mergeCatalogModels`), preserving capabilities and local `unsupportedServiceTiers`, with offline fallback and read-time visibility/utility filtering | `packages/siwc-core/src/catalog.ts`; `src/oauth.ts` (`fetchModels`); `src/index.ts` (`registerModelDiscovery`) |
 | Sign-in is not authorization | Treat a successful login as permission to spend | The granted `chatgpt.tokens.use.direct` scope is the usage gate; sign-in alone enables nothing | `src/oauth.ts`; `src/store.ts`; `README.md` ("Boundaries") |
 | Other plugins borrow Codex auth or pool tokens | `~/.codex/auth.json`, shared-token services, sub2api | SIWC public flow only; one account's client id only ever travels with that account's tokens; no pooling, no Codex endpoints | `src/oauth.ts`; `src/api-origin.ts`; `README.md` ("Boundaries") |
@@ -82,26 +82,62 @@ flowchart LR
 
 ### Core idea
 
-The core wire builder (`siwc-core`) enforces the plan-usage contract **by omission**: the request carries only what the plan route allows, and anything the route forbids is never sent — not sanitised, not defaulted, just absent. In `2.2.0`, `service_tier` follows the same rule: when `serviceTier` resolves to `'default'` (or when `'priority'` is unsupported for the selected model), `service_tier` is completely omitted from the wire JSON body (zero-byte wire delta vs `2.1.0`). Four mechanisms keep the cache deterministic:
+The core builder sends only fields supported by the plan route. It omits `service_tier` for the default tier and when priority is unavailable. The following conventions help preserve a stable request prefix.
 
 ```text
 prompt_cache_key = sessionId                     (sha256 when longer than 64 chars)
-session-id header  = prompt_cache_key            (same value; the backend routes affinity on the header)
+session-id header  = prompt_cache_key
 replay key         = sha256(client_id, subject, model)[:32]
-instructions       = leading system messages only (later ones become in-place developer items)
+joined prompt      = options.system + consecutive leading system messages (blank line separator)
 ```
 
 Where:
 
-- `sessionId`: the harness session id for this conversation (`GenerateOptions.sessionId`). One session, one cache route.
-- `prompt_cache_key`: the Responses body field carrying that id. Alone it does nothing for affinity — the Kogen benchmark shows 0.00 cached with the body key only.
-- `session-id`: the HTTP header carrying the same value. This is what the backend routes on.
+- `sessionId` comes from the host’s `GenerateOptions.sessionId`.
+- `prompt_cache_key` stays stable within a session. [OpenAI documents automatic routing](https://developers.openai.com/api/docs/guides/prompt-caching/#cache-location) from GPT-5.6 onward. Separate keys can isolate cache accounting.
+- The `session-id` header carries the same value. It cannot guarantee a hit.
 - `replay key`: the identity a stored reasoning item must match before it is replayed — account + model, never a token or email.
 - `in-history`: the `systemPromptUpdate` declaration that tells DSH to append a changed system prompt in history instead of rewriting message 0, which would invalidate the whole cached prefix.
 
 Nothing from the model catalog, `serviceTier`, `contextBudget`, `modelOverrides`, `includeHiddenModels`, or usage telemetry ever enters `instructions` or `input`.
 
 The sign-in half is a separate path from the model-call half. Sign-in is interactive OAuth (dynamic registration, PKCE, loopback callback, JWKS-verified ID token, refresh under a cross-process lock); model calls never touch the sign-in flow, they just use the stored account's access token.
+
+### Instruction cache probe
+
+[OpenAI's caching guide](https://developers.openai.com/api/docs/guides/prompt-caching/#how-prefix-matching-works) places top-level `instructions` after `input` starting with GPT-6.2. They fall beyond eligible breakpoints and count as uncached input even if their fingerprint stays constant. Reusable guidance in the first `developer` message is eligible for prefix matching. [SIWC](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations/) allows either form and rejects explicit `role: "system"` items. Both forms [take priority](https://developers.openai.com/api/docs/guides/text) over user messages.
+
+The **System prompt placement** setting (`instructionsPlacement`) provides three policies in `src/serialize.ts` and `packages/siwc-core/src/core/wire/request.ts`.
+
+- The default `auto` compares numeric versions in standard `gpt-major.minor` IDs, including suffixes. Starting with GPT-6.2, consecutive leading system messages are joined with blank lines and sent once as the first `developer` message. Older models and unrecognized IDs keep the top-level field.
+- DSH reserves `options.system` for one-shot calls. When nonempty, auto mode keeps the joined prompt at the top level with `options.system` first, followed by leading system messages in their original order.
+- Use `instructions` to restore the top-level field or `developer` to force the entire prompt, including one-shot guidance, into the first developer message. Later updates retain their positions in both cases. Upgrading or switching placement may cause a cold start in an existing session.
+
+The optional `ChatGptSiwcAdapter` callback `prefixLog` compares consecutive requests per account, model and session. It reports `previousInputTokens`, `cachedTokens`, `cacheGap`, `previousInputReuseRate`, `cacheWriteTokens`, `firstDiff` and `instructionsPlacement`. Its `promptCacheKey` is a digest. The original session key remains on the wire. Tracking stays off without a callback. Total input already includes cache writes and the adapter counts them only once.
+
+Run `node scripts/probe-prompt-cache.mjs` from the source checkout. The default uses simulated SSE and an in-memory account to check wire structure, prefix stability, tools and encrypted reasoning replay. Offline `check_passed` verifies fixture handling only. It cannot measure model behavior, cache usage or latency. See `tests/prompt-cache.test.mjs` for regression coverage.
+
+**Live testing consumes ChatGPT plan usage.** Only with the account holder's permission, run `node scripts/probe-prompt-cache.mjs --live --confirm-plan-usage`. The script reads the active account from the default DSH store and requires a token outside the refresh window. It writes no usage or credentials and stops on HTTP errors without retrying. A full run sends 40 requests to OpenAI. No live results are available for this comparison yet.
+
+| Group | Static guidance | Estimated tokens |
+| --- | --- | ---: |
+| A | Top-level `instructions` | 1,287 |
+| B | First `developer` message with A's exact text, top-level field omitted | 1,287 |
+| C | Both omitted | 0 |
+| D (five groups) | Top-level `instructions` | 128, 512, 1,024, 2,048, 4,096 |
+
+A and D use `instructions`. B exercises the production default `auto`. Each group gets a separate session key for five append-only requests. All groups use `gpt-6.3-astra`, `low` effort, identical tools and a fixed user prefix of about 2,048 English words. The first and last steps test conflicting instructions. The middle steps check a function call, its result and later recall. The tool returns a fixed test value. Lengths are rough common-word estimates. Compare first-request input counts against C to check length including message overhead.
+
+Live mode prints one JSON row per request to stdout. Total input comes from `response.completed.usage.input_tokens`. Reads and optional writes come from `input_tokens_details`. Missing writes and first-request comparisons are `null`. Time to the first text, reasoning or tool argument delta is in milliseconds. Output excludes credentials, session keys, prompts, responses and tool payloads.
+
+```text
+uncached_tokens           = input_tokens - cached_tokens
+cache_gap                 = previous_input_tokens - cached_tokens
+cache_hit_rate            = cached_tokens / input_tokens
+previous_input_reuse_rate = cached_tokens / previous_input_tokens
+```
+
+The full live run writes a summary to stderr. Compare `median_gap` over the four follow-ups for A, B and C. For D, `d_slope` and `d_r_squared` describe the linear fit of median gap against `first_input_delta_vs_c`. Even a completely cold run can have slope one. Check for zero hits, prefix differences and failed behavior checks before interpreting the fit. The gap cannot identify each token's origin or predict a percentage reduction in plan usage.
 
 ## Components
 
@@ -123,7 +159,7 @@ The sign-in half is a separate path from the model-call half. Sign-in is interac
 - **Lives in:** `src/adapter.ts` (`ChatGptSiwcAdapter`)
 - **Inputs / outputs:** `GenerateOptions` in → async stream of harness chunks (text, reasoning, tool calls, usage) out; errors as `LlmError`.
 - **Key behaviour:**
-  - Sends the `session-id` header equal to `prompt_cache_key` when a session id exists; sends none without one (`tests/prompt-cache.test.ts`).
+  - Sends the `session-id` header equal to `prompt_cache_key` when a session id exists; sends none without one (`tests/prompt-cache.test.mjs`).
   - **Speed (`serviceTier`):** Sends `service_tier: 'priority'` only when configured to `'priority'` **and** the model's cached `serviceTiers` includes `'priority'` **and** `'priority'` is not in `unsupportedServiceTiers`. On HTTP `400` naming `service_tier` (ordered cleanly after the `401` token-refresh retry), drains the body, persists `'priority'` into `unsupportedServiceTiers` for that slug, drops `service_tier`, and retries once.
   - **Context budget & rich metadata:** `listModels()` and `resolveModel()` pass `description`, per-effort `effortDescriptions`, and clamped `context.contextWindow` (`modelOverrides[slug].contextWindow` > `contextBudget` > catalog `contextWindow`, never exceeding disclosed catalog `contextWindow`; `maxContextWindow` is recorded catalog metadata only and never exposed in the picker).
   - **Passive usage-window headers:** Inspects `x-codex-primary-*`, `x-codex-secondary-*`, and `x-ratelimit-*` headers on `/v1/responses` responses (excluding secret-shaped values and `x-codex-turn-state`) into `lastUsageWindow` and `store.recordUsageWindow()`.
@@ -139,16 +175,16 @@ The sign-in half is a separate path from the model-call half. Sign-in is interac
 
 - **Purpose:** Builds the `POST /v1/responses` wire body and enforces the plan contract by omission.
 - **Lives in:** `src/serialize.ts` (`serializeRequest`, `promptCacheKey`, `replayKey`) over the core wire builder `siwc-core/core/wire/request` (`buildResponsesRequest`)
-- **Inputs / outputs:** `GenerateOptions` + `{ reasoningEffort?, reasoningSummary?, replayKey?, serviceTier? }` in → `ResponsesRequest` out.
+- **Inputs / outputs:** `GenerateOptions` + `{ reasoningEffort?, reasoningSummary?, replayKey?, serviceTier?, instructionsPlacement? }` in → `ResponsesRequest` out.
 - **Key behaviour:**
   - Always `store: false`, `stream: true`. Never sends `max_output_tokens`, `temperature`, `top_p`, `prompt_cache_retention`, `truncation`, `metadata`, `user`.
-  - Leading system messages become `instructions`; later ones become in-place developer items.
+  - The plugin sends the joined prompt according to `instructionsPlacement`. Later updates become developer items in place. See the [instruction cache probe](#instruction-cache-probe).
   - Reasoning replay: `include: ['reasoning.encrypted_content']` when effort is not `none`; completed reasoning items re-inserted before their tool calls only when the replay key matches.
   - **Image & file input:** `siwc-core/core/wire/request` (`buildResponsesRequest`) renders resolved surface `input_image` `data:` URLs (`SiwcInlineImage`) in their exact position and refuses bare image references, files, and attachments inside tool results (`UNSUPPORTED_CONTENT`, `tests/core-image-carriage.test.ts`). The DSH host mapper (`src/serialize.ts`) declares `SERIALIZABLE_INPUT_MODALITIES = ['text', 'image']`; for a model whose catalog row discloses `image` input the adapter reads each surface user image from the host attachment service (`readImageRequest`, fallback `readImage`; `src/images.ts`), validates PNG/JPEG/WEBP/GIF by magic number, caps one image at 20 MiB and a request at 64 MiB of base64 (over budget → `IMAGE_OFFLOAD_REQUIRED`), and serializes host handle text + `input_image`. Other models, offloaded images, files, and tool-result attachments keep the host's text (`textOnlyImageText` / `offloadedImageText` / `fileHandleText`; `tests/image-input.test.ts`, `tests/unsupported-content.test.ts`).
 
 ```ts
 serializeRequest(options, { reasoningEffort: 'high' })
-// -> { model, instructions, input, tools?, reasoning: { effort: 'high', summary: 'auto' },
+// -> { model, instructions?, input, tools?, reasoning: { effort: 'high', summary: 'auto' },
 //      include: ['reasoning.encrypted_content'], prompt_cache_key, store: false, stream: true }
 ```
 
@@ -270,6 +306,7 @@ npm test
 | `agentNameHint` | `DSH SIWC` | The name shown to ChatGPT during dynamic registration | `cordis.patch.yml`; `src/index.ts` |
 | `apiBaseUrl` | `https://api.openai.com` | Only `https://api.openai.com` or a loopback host is accepted | `src/index.ts`; `src/api-origin.ts` |
 | `reasoningEffort` | unset | When set, sent as the Responses `reasoning.effort` when supported by the model | `src/index.ts`; `src/serialize.ts` (`EFFORT_MAP` preserves the selected effort exactly) |
+| `instructionsPlacement` | `auto` | Select `auto`, `instructions` or `developer` for the joined prompt | `src/index.ts` and `src/serialize.ts` |
 | `serviceTier` | `'default'` | `'default'` omits `service_tier`; `'priority'` requests Fast tier when the model discloses it | `src/index.ts`; `src/adapter.ts`; `packages/siwc-core/src/core/wire/request.ts` |
 | `contextBudget` | unset | Optional global positive-integer token cap, clamped to never exceed the model's catalog `contextWindow` | `src/index.ts`; `packages/siwc-core/src/catalog.ts` |
 | `includeHiddenModels` | `false` | Shows `visibility: 'hide'` chat models in discovery/picker; excludes utility slugs unless in `modelOverrides` | `src/index.ts`; `packages/siwc-core/src/catalog.ts` |
@@ -346,6 +383,7 @@ serializeRequest(
   defaults?: {
     reasoningEffort?: string
     reasoningSummary?: boolean
+    instructionsPlacement?: InstructionsPlacement
     replayKey?: string
     serviceTier?: 'default' | 'priority'
   },
@@ -358,9 +396,10 @@ serializeRequest(
 | `defaults.reasoningEffort` | `string` | unset | Selected Responses effort, preserved exactly |
 | `defaults.reasoningSummary` | `boolean` | `true` unless effort is `none` | Whether to request `reasoning.summary: 'auto'` |
 | `defaults.replayKey` | `string` | unset | `replayKey(clientId, subject, model)`; reasoning is replayed only when the stored item's key matches |
+| `defaults.instructionsPlacement` | `InstructionsPlacement` | `auto` | Placement policy for the joined prompt |
 | `defaults.serviceTier` | `'default' \| 'priority'` | `'default'` | Emits `service_tier: 'priority'` only when `'priority'`; omitted otherwise |
 
-Returns: the `POST /v1/responses` body (`model`, `instructions`, `input`, `tools?`, `reasoning?`, `include?`, `prompt_cache_key?`, `service_tier?`, `store: false`, `stream: true`). Raises: `LlmError` with code `UNSUPPORTED_CONTENT` for unsupported image/file input. Defined in `src/serialize.ts`.
+Returns: the `POST /v1/responses` body (`model`, `instructions?`, `input`, `tools?`, `reasoning?`, `include?`, `prompt_cache_key?`, `service_tier?`, `store: false`, `stream: true`). Raises: `LlmError` with code `UNSUPPORTED_CONTENT` for unsupported image/file input. Defined in `src/serialize.ts`.
 
 ### `promptCacheKey(sessionId)` / `replayKey(clientId, subject, model)`
 
@@ -492,9 +531,9 @@ There is no `CITATION.cff` and no DOI yet, so cite the repo directly:
 | SIWC | Sign in with ChatGPT — OpenAI's open-source OAuth flow for letting a user's ChatGPT plan authorize an app |
 | DSH | DeepSeek Harness — the host this plugin runs in |
 | Cordis | The plugin framework DSH is built on; this package is a Cordis plugin, registered through `cordis.patch.yml` |
-| `prompt_cache_key` | The Responses body field carrying the session id, used for prompt-cache routing |
-| `session-id` header | The HTTP header carrying the same value as `prompt_cache_key`; the backend pins cache affinity on this header |
-| Cache affinity | The backend routing a session's requests to the same cache; without it, the cache is missed even with a stable prefix |
+| `prompt_cache_key` | Stable request body key derived from the session ID |
+| `session-id` header | Header carrying the same value as `prompt_cache_key` |
+| Cache affinity | Tendency for related requests to reach a machine with a matching prefix |
 | `systemPromptUpdate: 'in-history'` | The adapter's declaration that a changed system prompt is appended in history instead of rewriting message 0 |
 | `serviceTier` | Config option (`'default'` omits `service_tier`; `'priority'` requests Fast tier when the model discloses it and is not blacklisted) |
 | `contextBudget` | Optional global positive-integer token cap, clamped to never exceed the model's disclosed catalog `context_window` |

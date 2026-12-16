@@ -27,7 +27,9 @@ export interface PrefixDiff {
 export declare function firstPrefixDiff(prev: RequestFingerprint, next: RequestFingerprint): PrefixDiff | null;
 /** One instrument record: the request prefix, its first diff, and raw usage. */
 export interface PrefixCacheRecord {
+    /** Scoped digest only. Never expose the session ID or the replay key. */
     promptCacheKey: string | undefined;
+    instructionsPlacement: 'instructions' | 'developer' | 'none';
     fingerprint: RequestFingerprint;
     /** First differing field vs the previous request in this session, or null. */
     firstDiff: PrefixDiff | null;
@@ -35,20 +37,24 @@ export interface PrefixCacheRecord {
     cachedTokens: number;
     /** Provider-reported total input tokens (raw). */
     inputTokens: number;
+    previousInputTokens: number | null;
+    cacheGap: number | null;
+    previousInputReuseRate: number | null;
+    cacheWriteTokens: number | null;
 }
 /** Raw Responses usage shape needed by the instrument. */
 export interface PrefixUsage {
     input_tokens?: number;
     input_tokens_details?: {
         cached_tokens?: number;
+        cache_write_tokens?: number;
     };
 }
 /**
- * Tracks the last fingerprint per prompt_cache_key and produces one record per
- * request. State is per-adapter; requests without a session key are not tracked
- * (cache affinity needs a stable key).
+ * Compare consecutive calls for the same account, model and session.
+ * Requests without a session key are not tracked.
  */
 export declare class PrefixCacheTracker {
     private readonly last;
-    observe(body: ResponsesRequest, usage: PrefixUsage | undefined): PrefixCacheRecord;
+    observe(body: ResponsesRequest, usage: PrefixUsage | undefined, scope?: string): PrefixCacheRecord;
 }

@@ -4,7 +4,7 @@
  * `serializeRequest` keeps its exported contract: it turns a harness
  * `GenerateOptions` into the portable `SiwcRequest` IR and renders it through
  * the core wire builder (`siwc-core/core/wire/request`). The plan-usage contract —
- * `store:false`, `stream:true`, system prompts as top-level `instructions`
+ * `store:false`, `stream:true`, system prompts as `instructions` or developer items
  * (never `role:"system"` input items), function tools only, no refused fields —
  * is enforced by the builder; this layer rethrows the builder's `SiwcError` as
  * the host's `LlmError` with the identical code and message.
@@ -21,16 +21,15 @@
  * this route. The projection lives in the mapper's complete block walk so it
  * also enters tool-result content, which `projectImagesForTextModel` does not
  * walk. With `images` absent the wire bytes are exactly the pre-image-input
- * bytes (golden fixtures). Images only ever ride in user input items, which
- * follow the top-level `instructions`, so they never sit before the stable
- * system prefix. The portable builder still refuses a bare image reference.
+ * bytes for the selected placement. Images only ever ride in user input items.
+ * The portable builder still refuses a bare image reference.
  *
  * Prompt caching (0.2.1-rc.5):
  * - `prompt_cache_key` = the harness session id (hashed when longer than
  *   64 chars), stable across every turn of one session.
  * - The adapter mirrors this value in the `session-id` request header as a
  *   cache-affinity hint. Cache-hit effectiveness remains route-dependent.
- * - Only the LEADING system messages become `instructions`. A later system
+ * - Only LEADING system messages join the reusable prompt. A later system
  *   message (DSH sends one when the prompt changes, because the adapter
  *   declares `systemPromptUpdate: 'in-history'`) becomes a developer item
  *   in place, so the cached prefix above it survives.
@@ -47,6 +46,7 @@ import { LlmError, fileHandleText, offloadedImageText, requestImageHandleText, t
 import type { ContentBlock, GenerateOptions, Message, ModelModality } from '@deepseek-ai/dsh-llm'
 import { createHash } from 'node:crypto'
 import { fromLlmFailure } from './llm-error.ts'
+import type { InstructionsPlacement } from '#siwc-lib/constants'
 import { localizeError, SiwcError } from '#siwc-lib/errors'
 import { setHasher } from '#siwc-lib/hasher'
 import { buildResponsesRequest } from '#siwc-lib/core/wire/request'
@@ -163,10 +163,21 @@ function assistantParts(blocks: readonly InputBlock[]): SiwcAssistantPart[] {
  */
 export function serializeRequest(
   options: GenerateOptions,
-  defaults: { reasoningEffort?: string; reasoningSummary?: boolean; replayKey?: string; serviceTier?: 'default' | 'priority'; images?: SerializeImages } = {},
+  defaults: {
+    reasoningEffort?: string
+    reasoningSummary?: boolean
+    replayKey?: string
+    serviceTier?: 'default' | 'priority'
+    images?: SerializeImages
+    instructionsPlacement?: InstructionsPlacement
+  } = {},
 ): ResponsesRequest {
   const instructions: string[] = []
-  if (options.system !== undefined && options.system.length > 0) instructions.push(options.system)
+  // DSH reserves options.system for one-shot callers. Keep mixed prompts
+  // together so their original order survives.
+  const placement = defaults.instructionsPlacement ?? 'auto'
+  const oneShot = options.system ?? ''
+  if (oneShot) instructions.push(oneShot)
 
   const items: SiwcItem[] = []
   let leading = true
@@ -181,8 +192,7 @@ export function serializeRequest(
     if (message.role === 'system') {
       const text = flattenText(message.content)
       if (text.length === 0) continue
-      // Leading prompt -> instructions; a later one stays in place so the
-      // cached prefix before it is reused.
+      // A later update must stay in place so the prefix above it survives.
       if (leading) instructions.push(text)
       else items.push({ role: 'system', id, parts: [{ kind: 'text', text }] })
       continue
@@ -208,7 +218,10 @@ export function serializeRequest(
   const effort = options.reasoningEffort !== undefined ? String(options.reasoningEffort) : defaults.reasoningEffort
   const request: SiwcRequest = {
     model: options.model,
-    ...(instructions.length > 0 ? { system: instructions.join('\n\n') } : {}),
+    ...(instructions.length > 0 ? {
+      system: instructions.join('\n\n'),
+      instructionsPlacement: oneShot && placement === 'auto' ? 'instructions' : placement,
+    } : {}),
     items,
     ...(options.tools !== undefined && options.tools.length > 0
       ? { tools: options.tools.map(tool => ({ name: tool.name, description: tool.description, parameters: tool.parameters })) }

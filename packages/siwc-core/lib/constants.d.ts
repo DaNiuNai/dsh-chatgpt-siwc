@@ -26,6 +26,9 @@ export declare const FALLBACK_ENDPOINTS: {
 export declare const API_BASE_URL = "https://api.openai.com/v1";
 /** Public Responses effort vocabulary; acceptance is model- and entitlement-dependent. */
 export declare const RESPONSES_EFFORTS: readonly ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"];
+/** Policy for rendering the joined leading prompt. Never sent as an API field. */
+export declare const INSTRUCTIONS_PLACEMENTS: readonly ["auto", "instructions", "developer"];
+export type InstructionsPlacement = typeof INSTRUCTIONS_PLACEMENTS[number];
 /** The `resource` parameter sent on authorize, exchange, and refresh. */
 export declare const RESOURCE = "https://api.openai.com/v1";
 /** First-registration placeholder client id; never saved, never exchanged with. */

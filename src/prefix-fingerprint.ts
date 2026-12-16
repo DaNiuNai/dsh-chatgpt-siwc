@@ -66,12 +66,17 @@ export function firstPrefixDiff(prev: RequestFingerprint, next: RequestFingerpri
       return { field: 'input', index: i, previous: prev.input[i] ?? null, current: next.input[i] ?? null }
     }
   }
+  if (next.input.length < prev.input.length) {
+    return { field: 'input', index: shared, previous: prev.input[shared], current: null }
+  }
   return null
 }
 
 /** One instrument record: the request prefix, its first diff, and raw usage. */
 export interface PrefixCacheRecord {
+  /** Scoped digest only. Never expose the session ID or the replay key. */
   promptCacheKey: string | undefined
+  instructionsPlacement: 'instructions' | 'developer' | 'none'
   fingerprint: RequestFingerprint
   /** First differing field vs the previous request in this session, or null. */
   firstDiff: PrefixDiff | null
@@ -79,34 +84,46 @@ export interface PrefixCacheRecord {
   cachedTokens: number
   /** Provider-reported total input tokens (raw). */
   inputTokens: number
+  previousInputTokens: number | null
+  cacheGap: number | null
+  previousInputReuseRate: number | null
+  cacheWriteTokens: number | null
 }
 
 /** Raw Responses usage shape needed by the instrument. */
 export interface PrefixUsage {
   input_tokens?: number
-  input_tokens_details?: { cached_tokens?: number }
+  input_tokens_details?: { cached_tokens?: number; cache_write_tokens?: number }
 }
 
 /**
- * Tracks the last fingerprint per prompt_cache_key and produces one record per
- * request. State is per-adapter; requests without a session key are not tracked
- * (cache affinity needs a stable key).
+ * Compare consecutive calls for the same account, model and session.
+ * Requests without a session key are not tracked.
  */
 export class PrefixCacheTracker {
-  private readonly last = new Map<string, RequestFingerprint>()
+  private readonly last = new Map<string, { fingerprint: RequestFingerprint; inputTokens: number | null }>()
 
-  observe(body: ResponsesRequest, usage: PrefixUsage | undefined): PrefixCacheRecord {
+  observe(body: ResponsesRequest, usage: PrefixUsage | undefined, scope?: string): PrefixCacheRecord {
     const fingerprint = fingerprintRequest(body)
-    const key = body.prompt_cache_key
+    const key = body.prompt_cache_key === undefined ? undefined : digest([scope, body.model, body.prompt_cache_key])
     const previous = key !== undefined ? this.last.get(key) : undefined
-    const firstDiff = previous !== undefined ? firstPrefixDiff(previous, fingerprint) : null
-    if (key !== undefined) this.last.set(key, fingerprint)
+    const previousInputTokens = previous?.inputTokens ?? null
+    const inputTokens = usage?.input_tokens ?? null
+    const cached = usage?.input_tokens_details?.cached_tokens
+    const first = body.input[0]
+    if (key !== undefined) this.last.set(key, { fingerprint, inputTokens })
     return {
       promptCacheKey: key,
+      instructionsPlacement: body.instructions !== undefined ? 'instructions'
+        : first?.type === 'message' && first.role === 'developer' ? 'developer' : 'none',
       fingerprint,
-      firstDiff,
-      cachedTokens: usage?.input_tokens_details?.cached_tokens ?? 0,
-      inputTokens: usage?.input_tokens ?? 0,
+      firstDiff: previous ? firstPrefixDiff(previous.fingerprint, fingerprint) : null,
+      cachedTokens: cached ?? 0,
+      inputTokens: inputTokens ?? 0,
+      previousInputTokens,
+      cacheGap: previousInputTokens !== null && cached !== undefined ? previousInputTokens - cached : null,
+      previousInputReuseRate: previousInputTokens && cached !== undefined ? cached / previousInputTokens : null,
+      cacheWriteTokens: usage?.input_tokens_details?.cache_write_tokens ?? null,
     }
   }
 }

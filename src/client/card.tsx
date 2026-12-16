@@ -11,7 +11,7 @@
 import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { useEffect, useRef, useState } from 'react'
-import { MANAGE_USAGE_URL, RESPONSES_EFFORTS } from '#siwc-lib/constants'
+import { INSTRUCTIONS_PLACEMENTS, MANAGE_USAGE_URL, RESPONSES_EFFORTS } from '#siwc-lib/constants'
 import type { SiwcCardActions } from './card-form.ts'
 import { SERVICE_TIER_OPTIONS, type SiwcCardFace, type SiwcCardState } from './controller.ts'
 import { errorLocaleKey, type SiwcCardLocaleKey } from './locales.ts'
@@ -254,6 +254,25 @@ function SiwcConfigForm(props: { t: T; state: SiwcCardState; face: SiwcCardActio
         invalidLabel={t('invalidText')}
         onEdit={text => { props.face.edit('reasoningEffort', text) }}
         onReset={() => { props.face.resetField('reasoningEffort') }}
+      />
+      <SelectField
+        id="dsh-siwc-instructions-placement"
+        label={t('placementLabel')}
+        hint={t('placementHint')}
+        defaultLabel={t('serviceTierDefault')}
+        options={INSTRUCTIONS_PLACEMENTS}
+        optionLabels={{
+          auto: t('placementAuto'),
+          instructions: t('placementInstructions'),
+          developer: t('placementDeveloper'),
+        }}
+        state={state.instructionsPlacement}
+        disabled={disabled}
+        overriddenLabel={t('overridden')}
+        resetLabel={t('reset')}
+        invalidLabel={t('invalidText')}
+        onEdit={text => { props.face.edit('instructionsPlacement', text) }}
+        onReset={() => { props.face.resetField('instructionsPlacement') }}
       />
       <SelectField
         id="dsh-siwc-service-tier"

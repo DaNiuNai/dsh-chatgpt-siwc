@@ -32,6 +32,10 @@ export const API_BASE_URL = 'https://api.openai.com/v1'
 /** Public Responses effort vocabulary; acceptance is model- and entitlement-dependent. */
 export const RESPONSES_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'] as const
 
+/** Policy for rendering the joined leading prompt. Never sent as an API field. */
+export const INSTRUCTIONS_PLACEMENTS = ['auto', 'instructions', 'developer'] as const
+export type InstructionsPlacement = typeof INSTRUCTIONS_PLACEMENTS[number]
+
 /** The `resource` parameter sent on authorize, exchange, and refresh. */
 export const RESOURCE = 'https://api.openai.com/v1'
 

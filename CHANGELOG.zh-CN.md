@@ -6,6 +6,13 @@
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)；版本遵循
 [语义化版本](https://semver.org/spec/v2.0.0.html)。
 
+## 未发布
+
+- GPT-6.2 及后续版本默认把开头的静态系统提示放入首条 `developer` 消息，以便参与提示缓存。旧模型、未知模型和带非空 `options.system` 的单次请求保持原行为。切换前缀可能触发一次冷启动。
+- 新增「系统提示位置」设置 `instructionsPlacement`，可选 `auto`、`instructions` 或 `developer`。选择 `instructions` 可回退。
+- `prefixLog` 新增上次总输入、缓存差值、复用率、可选写入量与指令位置。回调的 `promptCacheKey` 改为摘要，线上请求中的会话键不变。
+- 新增[指令缓存探针](docs/WIKI.zh-CN.md#指令缓存探针)与离线回归测试。真实 SIWC 测试须显式启用，尚未测量缓存收益。
+
 ## 2.3.1-local.2 — 2026-12-16
 
 - 适配 DSH `0.3.0-rc.2` 的图片请求接口，分别提供硬性大小上限和目标大小，保留 DSH 0.2 使用的 `maxBytes`。每张图片仍以 20 MiB 为上限。

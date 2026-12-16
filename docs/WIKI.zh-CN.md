@@ -2,7 +2,7 @@
 wiki:
   lang: zh-CN
   translation_of: WIKI.md
-  source_sha256: f237fdb423df8371baee93c4acdb10ef3e3f293cb88e88eeb2be45d22b9c9c32   # full-bytes sha256 of WIKI.md at translation time; mismatch = stale
+  source_sha256: adbb6b519ae722de6bc8611460c81c1ffb97ce1d3222ea0bdbda62487a3430c6   # full-bytes sha256 of WIKI.md at translation time; mismatch = stale
   source_commit: e1b88ea
   publish_as: Home-zh-CN.md
   release_note: 2.1.0 已发布（tag v2.1.0，npm latest）。2.2.0 新增 serviceTier、contextBudget、modelOverrides 钳位、includeHiddenModels、共享 mergeCatalogModels、设置卡片目录与遥测面板、被动用量窗口响应头采集，以及实时 DSH 会话与 priority/切换探针实测数据。
@@ -16,7 +16,7 @@ If source_sha256 no longer matches WIKI.md, put the stale banner at the top unti
 
 [English](WIKI.md) | **简体中文**
 
-一个 DeepSeek Harness（DSH）插件，让你用自己的 ChatGPT Plus/Pro 套餐，通过官方 Sign in with ChatGPT（SIWC）流程提供模型调用：先动态 OAuth 注册，再用签发的 OAuth 访问令牌调用公开 Responses API。它面向想把自己的 ChatGPT 订阅——而不是 API 密钥，也不是 Codex 登录——作为 DSH 内提供方的 DSH 用户。它和同类插件不一样的地方在于：它把套餐路由当作要用代码强制执行的契约，而不是凭感觉——实时模型发现并按 slug 合并保留能力、按模型的推理力度取自目录、提示缓存行为是确定性的（`session-id` 请求头与 `prompt_cache_key` 携带相同的值、系统提示不再在对话中途重写自己、加密推理会被重放而不是重新推理），在**实时 DSH 会话中达到 96.8–98% 的缓存命中率**。
+这个 DeepSeek Harness（DSH）插件通过官方 Sign in with ChatGPT（SIWC）流程使用你的 ChatGPT 套餐。插件动态注册 OAuth 应用，再用签发的访问令牌调用公开 Responses API。模型和推理力度来自账户目录。历史会话的整体命中率与[指令缓存探针](#指令缓存探针)衡量的是不同的问题。
 
 | | |
 | --- | --- |
@@ -53,9 +53,9 @@ DSH 是一个宿主框架，不提供模型。要在 DSH 里用 ChatGPT 模型�
 
 | 问题 | 常见做法 | dsh-chatgpt-siwc 的做法 | 证据 |
 | --- | --- | --- | --- |
-| 套餐路由悄悄烧掉 token | 只在请求体里发 `prompt_cache_key`，以为后端会按它路由 | 同时发一个携带相同值的 `session-id` 请求头，因为后端是按请求头、而不是按请求体键来固定缓存亲和性的 | `packages/siwc-core/src/core/engine/client.ts`（`buildRequestInit`）；`tests/prompt-cache.test.ts`；实时 DSH 会话：**10,353,568** tokens 时 **98%**，**17,641,483** tokens 时 **96.8%** |
-| 系统提示每轮重写自己，缓存全废 | 把每条系统消息都折进 `instructions` | 声明 `systemPromptUpdate: 'in-history'`；只有开头的系统消息成为 `instructions`，后面的在原位保留为 developer 消息 | `src/adapter.ts`（`resolveModel`）；`src/serialize.ts`；`tests/prompt-cache.test.ts`（“keeps a mid-conversation system prompt in place instead of rewriting instructions”） |
-| 每次工具往返后模型都从头重新推理 | `store: false` 且不重放 | 请求 `reasoning.encrypted_content`，把已完成的推理项在工具调用前重放，按账户 + 模型做键 | `src/serialize.ts`（`replayKey`、`replayBlocksFor`）；`tests/prompt-cache.test.ts`（“round-trips encrypted reasoning through the host assembler and replays it before the tool call”） |
+| 会话标识不一致 | 每轮生成新键 | 让 `session-id` 请求头与 `prompt_cache_key` 共用稳定的值 | `packages/siwc-core/src/core/engine/client.ts` 中的 `buildRequestInit` 和 `tests/prompt-cache.test.mjs` |
+| 系统提示每轮重写自己，缓存全废 | 把每条系统消息都折进 `instructions` | 声明 `systemPromptUpdate: 'in-history'`；只合并开头连续的系统消息，后续更新在原位转换为 developer 消息 | `src/adapter.ts`（`resolveModel`）；`src/serialize.ts`；`tests/prompt-cache.test.mjs`（“keeps a mid-conversation system prompt in place instead of rewriting instructions”） |
+| 每次工具往返后模型都从头重新推理 | `store: false` 且不重放 | 请求 `reasoning.encrypted_content`，把已完成的推理项在工具调用前重放，按账户 + 模型做键 | `src/serialize.ts`（`replayKey`、`replayBlocksFor`）；`tests/prompt-cache.test.mjs`（“round-trips encrypted reasoning through the host assembler and replays it before the tool call”） |
 | 静态模型列表过时；瘦刷新抹掉能力字段 | 写死模型和力度，或刷新时直接覆盖目录 | 实时 `GET /v1/models` 并按 slug 合并（`mergeCatalogModels`），保留已有能力与本地 `unsupportedServiceTiers`，支持离线回退与读取时可见性/工具模型过滤 | `packages/siwc-core/src/catalog.ts`；`src/oauth.ts`（`fetchModels`）；`src/index.ts`（`registerModelDiscovery`） |
 | 登录不等于授权 | 登录成功就当作可以花钱 | 授予的 `chatgpt.tokens.use.direct` 作用域才是用量开关；只登录什么也启用不了 | `src/oauth.ts`；`src/store.ts`；`README.md`（“Boundaries”） |
 | 别的插件借用 Codex 认证或共享 token | 用 `~/.codex/auth.json`、共享 token 服务、sub2api | 只走 SIWC 公开流程；一个账户的 client id 永远只和该账户的 token 一起走；不共享、不碰 Codex 端点 | `src/oauth.ts`；`src/api-origin.ts`；`README.md`（“Boundaries”） |
@@ -80,26 +80,62 @@ flowchart LR
 
 ### 核心思想
 
-核心线上协议构建器（`siwc-core`）用**省略**来强制执行套餐用量契约：请求只携带套餐路由允许的东西，路由禁止的任何东西都不会被发出——不是清洗，不是给默认值，就是不存在。在 `2.2.0` 中，`service_tier` 也遵循同一原则：当 `serviceTier` 解析为 `'default'`（或所选模型不支持 `'priority'`）时，线上 JSON 请求体完全省略 `service_tier`（相对 `2.1.0` 零字节线协议差异）。四种机制让缓存保持确定性：
+核心请求构建器只发送套餐路由支持的字段。当 `serviceTier` 为默认值或模型不支持优先模式时，插件会省略 `service_tier`。以下规则有助于保持请求前缀稳定。
 
 ```text
 prompt_cache_key = sessionId                     （超过 64 字符时取 sha256）
-session-id 请求头  = prompt_cache_key            （相同的值；后端按请求头路由亲和性）
+session-id 请求头  = prompt_cache_key
 replay key         = sha256(client_id, subject, model)[:32]
-instructions       = 只有开头的系统消息（后面的成为原位 developer 消息）
+合并提示           = options.system + 开头连续的系统消息（以空行分隔）
 ```
 
 其中：
 
-- `sessionId`：这次对话的宿主会话 id（`GenerateOptions.sessionId`）。一个会话，一条缓存路由。
-- `prompt_cache_key`：请求体中携带该 id 的 Responses 字段。单凭它对亲和性不起作用——Kogen 基准显示只发请求体键时缓存为 0.00。
-- `session-id`：携带相同值的 HTTP 请求头。后端按它路由。
+- `sessionId` 来自宿主的 `GenerateOptions.sessionId`。
+- `prompt_cache_key` 在会话内保持稳定。[OpenAI 文档](https://developers.openai.com/api/docs/guides/prompt-caching/#cache-location)说明 GPT-5.6 起由服务端自动路由，不同的键可分开统计缓存。
+- `session-id` 是携带相同值的 HTTP 请求头，无法保证缓存命中。
 - `replay key`：存储的推理项在重放前必须匹配的身份——账户 + 模型，绝不包含 token 或邮箱。
 - `in-history`：适配器声明的 `systemPromptUpdate`，告诉 DSH 把变化的系统提示追加到历史里，而不是重写消息 0——重写会让整个已缓存前缀失效。
 
 模型目录、`serviceTier`、`contextBudget`、`modelOverrides`、`includeHiddenModels` 或用量遥测中的任何信息都不会进入 `instructions` 或 `input`。
 
 登录的一半和模型调用的一半是分开的路径。登录是交互式 OAuth（动态注册、PKCE、本地回环回调、JWKS 验证 ID 令牌、跨进程锁下刷新）；模型调用从不碰登录流程，只用已存账户的访问令牌。
+
+### 指令缓存探针
+
+[OpenAI 缓存指南](https://developers.openai.com/api/docs/guides/prompt-caching/#how-prefix-matching-works)说明，从 GPT-6.2 起，顶层 `instructions` 排在 `input` 之后，超出了可缓存断点。即使指纹不变，这部分也按未缓存输入处理。长期指令放入首条 `developer` 消息后可参与前缀匹配。[SIWC 限制](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations/)允许这两种方式，拒绝显式 `role: "system"`。两种指令的[优先级](https://developers.openai.com/api/docs/guides/text)都高于用户消息。
+
+插件设置中的「系统提示位置」（`instructionsPlacement`）支持三种策略。实现见 `src/serialize.ts` 和 `packages/siwc-core/src/core/wire/request.ts`。
+
+- `auto` 为默认值。按标准 `gpt-主版本.次版本` 模型 ID 比较数字版本，支持模型后缀。GPT-6.2 起，开头连续的系统消息以空行合并，作为首条 `developer` 消息发送一次。旧模型和无法识别的 ID 保留顶层字段。
+- DSH 的 `options.system` 用于单次调用。自动模式下它若非空，整段提示仍放在顶层，保持 `options.system` 在前、开头系统消息在后的顺序。
+- `instructions` 强制使用顶层字段，可用于回退。`developer` 强制整段提示放入首条开发者消息，包括单次指令。两种设置均不改变中途更新的位置。升级或切换位置会改变已有会话的前缀，可能引发一次冷启动。
+
+可选的 `ChatGptSiwcAdapter` 回调 `prefixLog` 按账号、模型和会话比较相邻请求，提供 `previousInputTokens`、`cachedTokens`、`cacheGap`、`previousInputReuseRate`、`cacheWriteTokens`、`firstDiff` 与 `instructionsPlacement`。回调的 `promptCacheKey` 为摘要。请求体和请求头仍使用原会话键。未启用回调时不跟踪。`cacheWriteTokens` 已包含在总输入中，不重复计入 DSH 用量。
+
+在源码仓库运行 `node scripts/probe-prompt-cache.mjs`。默认使用模拟 SSE 和内存账号，逐轮检查请求结构、前缀、工具和加密推理回放。离线模式的 `check_passed` 只检查预设响应的处理过程，不测量模型表现、缓存用量或延迟。回归测试见 `tests/prompt-cache.test.mjs`。
+
+**真实测试会消耗 ChatGPT 套餐额度。** 仅在账号持有人授权后运行 `node scripts/probe-prompt-cache.mjs --live --confirm-plan-usage`。脚本只读默认 DSH 账户文件中当前选定的账号，要求令牌仍处于有效期且无需刷新。它不写回用量或凭据，遇到 HTTP 错误即停，不重试。完整运行向 OpenAI 发送 40 次请求。尚无这项对照实验的真实结果。
+
+| 组别 | 静态指令位置 | 估算 token 数 |
+| --- | --- | ---: |
+| A | 顶层 `instructions` | 1,287 |
+| B | 首条 `developer`，与 A 文本相同，省略顶层字段 | 1,287 |
+| C | 两处均省略 | 0 |
+| D（五组） | 顶层 `instructions` | 128、512、1,024、2,048、4,096 |
+
+A 和 D 组选择 `instructions`，B 组直接使用生产默认的 `auto`。每组使用独立会话键，组内连续追加 5 次。各组采用 `gpt-6.3-astra`、`low`、相同工具及约 2,048 个英文单词的固定用户前缀。首尾两轮测试冲突指令，中间三轮检查函数调用、工具结果和跨轮回忆。工具只返回固定测试值。长度按常用词粗估，可用首轮总输入与 C 组之差校验，差值包含消息格式开销。
+
+真实模式向标准输出逐行写入 JSON。总输入取自 `response.completed.usage.input_tokens`，缓存读取和可选写入取自 `input_tokens_details`。未提供的写入量为 `null`。首轮没有前值，相关指标为 `null`。首个文本、推理或工具参数增量的等待时间以毫秒记录。输出省略凭据、会话键、消息和工具原文。
+
+```text
+uncached_tokens           = input_tokens - cached_tokens
+cache_gap                 = previous_input_tokens - cached_tokens
+cache_hit_rate            = cached_tokens / input_tokens
+previous_input_reuse_rate = cached_tokens / previous_input_tokens
+```
+
+完整实测的汇总写入标准错误流。比较 A、B、C 后四轮的 `median_gap`。D 组以 `first_input_delta_vs_c` 为自变量、差值中位数为因变量，给出线性拟合的斜率 `d_slope` 和决定系数 `d_r_squared`。完全未命中时斜率也可能接近 1，解读前先检查零命中、前缀差异和行为失败。差值无法单独解释每个 token 的来源或推算订阅额度节省比例。
 
 ## 组件
 
@@ -121,7 +157,7 @@ instructions       = 只有开头的系统消息（后面的成为原位 develop
 - **位置：**`src/adapter.ts`（`ChatGptSiwcAdapter`）
 - **输入 / 输出：**输入 `GenerateOptions`，输出宿主块的异步流（文本、推理、工具调用、用量）；错误为 `LlmError`。
 - **关键行为：**
-  - 有会话 id 时发与 `prompt_cache_key` 相等的 `session-id` 请求头；没有会话时不发（`tests/prompt-cache.test.ts`）。
+  - 有会话 id 时发与 `prompt_cache_key` 相等的 `session-id` 请求头；没有会话时不发（`tests/prompt-cache.test.mjs`）。
   - **速度（`serviceTier`）：** 仅当配置为 `'priority'` **且**模型缓存的 `serviceTiers` 包含 `'priority'` **且** `'priority'` 不在 `unsupportedServiceTiers` 中时，才发送 `service_tier: 'priority'`。当收到点名 `service_tier` 的 HTTP `400` 时（排在 `401` 令牌刷新重试之后），排空响应体，将该 slug 的 `'priority'` 持久化进 `unsupportedServiceTiers`，去掉 `service_tier` 并重试一次。
   - **上下文预算与丰富元数据：** `listModels()` 和 `resolveModel()` 传递 `description`、按力度的 `effortDescriptions` 以及钳位后的 `context.contextWindow`（优先级：`modelOverrides[slug].contextWindow` > `contextBudget` > 目录 `contextWindow`，绝不超过目录公开的 `contextWindow`；`maxContextWindow` 仅作目录事实记录，绝不暴露到选择器）。
   - **被动用量窗口响应头：** 在 `/v1/responses` 响应上检查 `x-codex-primary-*`、`x-codex-secondary-*` 和 `x-ratelimit-*` 响应头（排除密钥形态值与 `x-codex-turn-state`），存入 `lastUsageWindow` 与 `store.recordUsageWindow()`。
@@ -137,16 +173,16 @@ instructions       = 只有开头的系统消息（后面的成为原位 develop
 
 - **用途：**构造 `POST /v1/responses` 的请求体，用省略强制执行套餐契约。
 - **位置：**`src/serialize.ts`（`serializeRequest`、`promptCacheKey`、`replayKey`），基于核心线上协议构建器 `siwc-core/core/wire/request`（`buildResponsesRequest`）
-- **输入 / 输出：**输入 `GenerateOptions` + `{ reasoningEffort?, reasoningSummary?, replayKey?, serviceTier? }`，输出 `ResponsesRequest`。
+- **输入 / 输出：**输入 `GenerateOptions` + `{ reasoningEffort?, reasoningSummary?, replayKey?, serviceTier?, instructionsPlacement? }`，输出 `ResponsesRequest`。
 - **关键行为：**
   - 永远 `store: false`、`stream: true`。绝不发送 `max_output_tokens`、`temperature`、`top_p`、`prompt_cache_retention`、`truncation`、`metadata`、`user`。
-  - 开头的系统消息成为 `instructions`；后面的成为原位 developer 消息。
+  - 合并后依据 `instructionsPlacement` 选择首条开发者消息或顶层指令。后续更新在原位转为 `developer` 消息。参见[指令缓存探针](#指令缓存探针)。
   - 推理重放：力度不是 `none` 时请求 `include: ['reasoning.encrypted_content']`；已完成的推理项只在重放键匹配时才在工具调用前重新插入。
   - **图片与文件输入：** `siwc-core/core/wire/request`（`buildResponsesRequest`）在原位渲染已解析的表面 `input_image` `data:` URL（`SiwcInlineImage`），并拒绝裸图片引用、文件以及工具结果内的附件（`UNSUPPORTED_CONTENT`，`tests/core-image-carriage.test.ts`）。DSH 宿主映射器（`src/serialize.ts`）声明 `SERIALIZABLE_INPUT_MODALITIES = ['text', 'image']`；对目录声明支持 `image` 输入的模型，适配器从宿主附件服务读取每张表面用户图片（`readImageRequest`，回退 `readImage`；`src/images.ts`），按文件头校验 PNG/JPEG/WEBP/GIF，单张上限 20 MiB、单次请求 base64 合计上限 64 MiB（超出 → `IMAGE_OFFLOAD_REQUIRED`），并序列化为宿主句柄文本 + `input_image`。其他模型、已卸载图片、文件与工具结果内附件保持宿主文本（`textOnlyImageText` / `offloadedImageText` / `fileHandleText`；`tests/image-input.test.ts`、`tests/unsupported-content.test.ts`）。
 
 ```ts
 serializeRequest(options, { reasoningEffort: 'high' })
-// -> { model, instructions, input, tools?, reasoning: { effort: 'high', summary: 'auto' },
+// -> { model, instructions?, input, tools?, reasoning: { effort: 'high', summary: 'auto' },
 //      include: ['reasoning.encrypted_content'], prompt_cache_key, store: false, stream: true }
 ```
 
@@ -268,6 +304,7 @@ npm test
 | `agentNameHint` | `DSH SIWC` | 动态注册时向 ChatGPT 显示的名字 | `cordis.patch.yml`；`src/index.ts` |
 | `apiBaseUrl` | `https://api.openai.com` | 只接受 `https://api.openai.com` 或本地回环宿主 | `src/index.ts`；`src/api-origin.ts` |
 | `reasoningEffort` | 未设置 | 设置且模型支持时作为 Responses 的 `reasoning.effort` 发送 | `src/index.ts`；`src/serialize.ts`（`EFFORT_MAP` 原样保留所选力度） |
+| `instructionsPlacement` | `auto` | 系统提示位置，可选 `auto`、`instructions` 或 `developer` | `src/index.ts` 和 `src/serialize.ts` |
 | `serviceTier` | `'default'` | `'default'` 省略 `service_tier`；`'priority'` 在模型声明支持时请求快速层级 | `src/index.ts`；`src/adapter.ts`；`packages/siwc-core/src/core/wire/request.ts` |
 | `contextBudget` | 未设置 | 可选全局正整数 token 上限，钳位至不超过模型目录 `contextWindow` | `src/index.ts`；`packages/siwc-core/src/catalog.ts` |
 | `includeHiddenModels` | `false` | 在发现/选择器中显示 `visibility: 'hide'` 的对话模型；除非在 `modelOverrides` 中指定否则排除工具模型 | `src/index.ts`；`packages/siwc-core/src/catalog.ts` |
@@ -344,6 +381,7 @@ serializeRequest(
   defaults?: {
     reasoningEffort?: string
     reasoningSummary?: boolean
+    instructionsPlacement?: InstructionsPlacement
     replayKey?: string
     serviceTier?: 'default' | 'priority'
   },
@@ -356,9 +394,10 @@ serializeRequest(
 | `defaults.reasoningEffort` | `string` | 未设置 | 所选的 Responses 力度，原样保留 |
 | `defaults.reasoningSummary` | `boolean` | 除非力度为 `none`，否则为 `true` | 是否请求 `reasoning.summary: 'auto'` |
 | `defaults.replayKey` | `string` | 未设置 | `replayKey(clientId, subject, model)`；只有存储项的键匹配时才重放推理 |
+| `defaults.instructionsPlacement` | `InstructionsPlacement` | `auto` | 控制合并后提示的放置位置 |
 | `defaults.serviceTier` | `'default' \| 'priority'` | `'default'` | 仅在 `'priority'` 时发出 `service_tier: 'priority'`；其余情况省略 |
 
-返回 `POST /v1/responses` 的请求体（`model`、`instructions`、`input`、`tools?`、`reasoning?`、`include?`、`prompt_cache_key?`、`service_tier?`、`store: false`、`stream: true`）。不受支持的图片 / 文件输入会以 `LlmError`（码 `UNSUPPORTED_CONTENT`）抛出。定义在 `src/serialize.ts`。
+返回 `POST /v1/responses` 的请求体（`model`、`instructions?`、`input`、`tools?`、`reasoning?`、`include?`、`prompt_cache_key?`、`service_tier?`、`store: false`、`stream: true`）。不受支持的图片 / 文件输入会以 `LlmError`（码 `UNSUPPORTED_CONTENT`）抛出。定义在 `src/serialize.ts`。
 
 ### `promptCacheKey(sessionId)` / `replayKey(clientId, subject, model)`
 
@@ -490,9 +529,9 @@ npm pack --dry-run
 | SIWC | Sign in with ChatGPT——OpenAI 的开源 OAuth 流程，让用户的 ChatGPT 套餐授权给一个应用 |
 | DSH | DeepSeek Harness——本插件运行的宿主 |
 | Cordis | DSH 所基于的插件框架；本包是一个 Cordis 插件，通过 `cordis.patch.yml` 注册 |
-| `prompt_cache_key` | 请求体中携带会话 id 的 Responses 字段，用于提示缓存路由 |
-| `session-id` 请求头 | 携带与 `prompt_cache_key` 相同值的 HTTP 请求头；后端按这个请求头固定缓存亲和性 |
-| 缓存亲和性 | 后端把一个会话的请求路由到同一缓存；没有它，即使前缀稳定也会错过缓存 |
+| `prompt_cache_key` | 请求体中由会话 ID 派生的稳定缓存键 |
+| `session-id` 请求头 | 插件在此请求头中发送与 `prompt_cache_key` 相同的值 |
+| 缓存亲和性 | 相关请求被路由到具有相同前缀缓存的服务节点的倾向 |
 | `systemPromptUpdate: 'in-history'` | 适配器的声明：变化的系统提示追加到历史里，而不是重写消息 0 |
 | `serviceTier` | 配置项（`'default'` 省略 `service_tier`；`'priority'` 在模型声明支持且未被拉黑时请求快速层级） |
 | `contextBudget` | 可选全局正整数 token 上限，钳位至不超过模型目录公开的 `context_window` |

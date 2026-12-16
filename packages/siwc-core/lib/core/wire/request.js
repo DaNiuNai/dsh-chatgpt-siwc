@@ -3,7 +3,7 @@
  *
  * Renders the portable SiwcRequest IR into the public `POST /v1/responses` body
  * under a plan token, enforcing the plan-usage contract by omission:
- * `store:false`, `stream:true`, system prompts as top-level `instructions`
+ * `store:false`, `stream:true`, system prompts as `instructions` or developer messages
  * (never `role:"system"` input items), function tools only, and none of the
  * refused fields (`max_output_tokens`, `temperature`, `top_p`,
  * `prompt_cache_retention`, `truncation`, `metadata`, `user`).
@@ -37,6 +37,22 @@ export function promptCacheKey(sessionId) {
 function flattenText(parts) {
     return parts.filter(part => part.kind === 'text').map(part => part.text).join('');
 }
+// Starting with GPT-6.2, top-level instructions follow all cache breakpoints.
+// Compare numeric versions (6.10 > 6.2). Unversioned and custom aliases stay
+// on the legacy path unless their caller explicitly selects developer.
+function useDeveloperPrompt(model, placement = 'auto') {
+    if (placement !== 'auto')
+        return placement === 'developer';
+    const version = /^gpt-([1-9]\d*)(?:\.(0|[1-9]\d*))?(?:-[a-z0-9]+)*$/u.exec(model);
+    if (!version)
+        return false;
+    const major = Number(version[1]);
+    const minor = Number(version[2] ?? 0);
+    return major > 6 || (major === 6 && minor >= 2);
+}
+function developerMessage(text) {
+    return { type: 'message', role: 'developer', content: [{ type: 'input_text', text }] };
+}
 /**
  * Refuse content this route cannot carry. A function output is a string on the
  * public Responses route, so an attachment inside a tool result — or on a
@@ -67,6 +83,9 @@ function assertNoUnsupportedContent(parts, where, textOnly = false) {
  */
 export function buildResponsesRequest(req) {
     const input = [];
+    const asDeveloper = useDeveloperPrompt(req.model, req.instructionsPlacement);
+    if (req.system && asDeveloper)
+        input.push(developerMessage(req.system));
     for (const item of req.items) {
         assertNoUnsupportedContent(item.parts, `message ${item.id}`, item.role === 'tool');
         if (item.role === 'tool') {
@@ -77,7 +96,7 @@ export function buildResponsesRequest(req) {
             // A system input item is refused on this route; both render as developer.
             const text = flattenText(item.parts);
             if (text.length > 0)
-                input.push({ type: 'message', role: 'developer', content: [{ type: 'input_text', text }] });
+                input.push(developerMessage(text));
             continue;
         }
         if (item.role === 'assistant') {
@@ -151,7 +170,7 @@ export function buildResponsesRequest(req) {
     }
     return {
         model: req.model,
-        ...(req.system !== undefined && req.system.length > 0 ? { instructions: req.system } : {}),
+        ...(req.system && !asDeveloper ? { instructions: req.system } : {}),
         input,
         ...(req.tools !== undefined && req.tools.length > 0
             ? {

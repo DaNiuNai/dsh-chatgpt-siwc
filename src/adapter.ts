@@ -46,6 +46,7 @@ import type {
 } from '@deepseek-ai/dsh-llm'
 import { tokenApiUrl } from './api-origin.ts'
 import { API_BASE_URL } from '#siwc-lib/constants'
+import type { InstructionsPlacement } from '#siwc-lib/constants'
 import { describeSubscriptionError, errorText, localizeError, isSubscriptionError, isUsageLimitError, SiwcError } from '#siwc-lib/errors'
 import { ensureAccessToken, fetchModels, modelCatalogEndpoint } from './oauth.ts'
 import { replayKey, SERIALIZABLE_INPUT_MODALITIES, serializeRequest } from './serialize.ts'
@@ -79,6 +80,8 @@ export interface SiwcAdapterOptions {
   apiBaseUrl?: string | (() => string | undefined)
   /** Reasoning effort materialized when a call names none; a provider keeps it live. */
   reasoningEffort?: string | (() => string | undefined)
+  /** Placement for the joined leading prompt. Defaults to model-aware auto. */
+  instructionsPlacement?: InstructionsPlacement | (() => InstructionsPlacement | undefined)
   /** Per-model metadata corrections; fills catalog silences, never contradicts a disclosed fact. */
   modelOverrides?: Record<string, ModelOverride> | (() => Record<string, ModelOverride> | undefined)
   /** Service tier preference (`'default'` omits `service_tier`; `'priority'` gates on model support). */
@@ -396,6 +399,7 @@ export class ChatGptSiwcAdapter extends LlmAdapter {
   private readonly storeSource: SiwcAdapterOptions['store']
   private readonly baseUrlSource: () => string
   private readonly effortSource: () => string | undefined
+  private readonly placementSource: () => InstructionsPlacement | undefined
   private readonly modelOverridesSource: () => Record<string, ModelOverride>
   private readonly serviceTierSource: () => 'default' | 'priority'
   private readonly contextBudgetSource: () => number | undefined
@@ -422,6 +426,9 @@ export class ChatGptSiwcAdapter extends LlmAdapter {
         : options.reasoningEffort
       return effort === undefined || effort.length === 0 ? undefined : effort
     }
+    this.placementSource = () => typeof options.instructionsPlacement === 'function'
+      ? options.instructionsPlacement()
+      : options.instructionsPlacement
     this.modelOverridesSource = () => {
       const overrides = typeof options.modelOverrides === 'function' ? options.modelOverrides() : options.modelOverrides
       return overrides ?? {}
@@ -669,6 +676,7 @@ export class ChatGptSiwcAdapter extends LlmAdapter {
       }
     }
     const body = serializeRequest(options, {
+      instructionsPlacement: this.placementSource(),
       reasoningEffort: effort,
       reasoningSummary: catalogModel?.supportsReasoningSummary,
       replayKey: key,
@@ -682,9 +690,10 @@ export class ChatGptSiwcAdapter extends LlmAdapter {
       if (this.prefixLog !== undefined && this.prefixTracker !== undefined) {
         const prefixUsage = usage === undefined ? undefined : {
           input_tokens: usage.inputTokens,
-          input_tokens_details: { cached_tokens: usage.cachedInputTokens },
+          input_tokens_details: { cached_tokens: usage.cachedInputTokens, cache_write_tokens: usage.cacheWriteTokens },
         }
-        this.prefixLog(this.prefixTracker.observe(activeBody, prefixUsage))
+        const record = this.prefixTracker.observe(activeBody, prefixUsage, key)
+        try { this.prefixLog(record) } catch { /* A diagnostic sink cannot fail a completed stream. */ }
       }
     }
 

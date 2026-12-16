@@ -5,7 +5,7 @@
  * @module dsh-chatgpt-siwc/client/controller
  */
 
-import { RESPONSES_EFFORTS } from '#siwc-lib/constants'
+import { INSTRUCTIONS_PLACEMENTS, RESPONSES_EFFORTS, type InstructionsPlacement } from '#siwc-lib/constants'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { ConfigForm as SettingsScope } from '@deepseek-ai/dsh-client-ui-settings/client'
@@ -30,6 +30,7 @@ export interface SiwcCardConfig {
   agentNameHint?: string
   /** Reasoning effort materialized when a call names none; empty keeps the model default. */
   reasoningEffort?: string
+  instructionsPlacement?: InstructionsPlacement
   /** Service tier preference (`'default'` omits `service_tier`; `'priority'` requests Fast tier when supported). */
   serviceTier?: 'default' | 'priority'
   /** Global context budget cap in tokens (clamped to catalog `contextWindow`). */
@@ -55,6 +56,7 @@ export interface SiwcCardState extends SiwcCardShell {
   provider: SiwcFieldState
   agentNameHint: SiwcFieldState
   reasoningEffort: SiwcFieldState
+  instructionsPlacement: SiwcFieldState
   serviceTier: SiwcFieldState
   contextBudget: SiwcFieldState
   includeHiddenModels: SiwcFieldState
@@ -85,6 +87,7 @@ export class SiwcCardController {
       textField('provider'),
       textField('agentNameHint'),
       selectField('reasoningEffort', EFFORT_OPTIONS),
+      selectField('instructionsPlacement', INSTRUCTIONS_PLACEMENTS),
       selectField('serviceTier', SERVICE_TIER_OPTIONS),
       positiveIntField('contextBudget'),
       booleanField('includeHiddenModels'),
@@ -101,6 +104,7 @@ export class SiwcCardController {
       provider: this.form.field('provider'),
       agentNameHint: this.form.field('agentNameHint'),
       reasoningEffort: this.form.field('reasoningEffort'),
+      instructionsPlacement: this.form.field('instructionsPlacement'),
       serviceTier: this.form.field('serviceTier'),
       contextBudget: this.form.field('contextBudget'),
       includeHiddenModels: this.form.field('includeHiddenModels'),

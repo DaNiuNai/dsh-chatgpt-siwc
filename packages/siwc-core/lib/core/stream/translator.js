@@ -24,9 +24,11 @@ export const IGNORED_RESPONSES_EVENTS = [];
 /** Raw wire usage → the core instrument (cached included; the host subtracts). */
 function rawUsage(u) {
     const reasoning = u.output_tokens_details?.reasoning_tokens;
+    const writes = u.input_tokens_details?.cache_write_tokens;
     return {
         inputTokens: u.input_tokens ?? 0,
         cachedInputTokens: u.input_tokens_details?.cached_tokens ?? 0,
+        ...(typeof writes === 'number' ? { cacheWriteTokens: writes } : {}),
         outputTokens: u.output_tokens ?? 0,
         ...(reasoning !== undefined ? { reasoningTokens: reasoning } : {}),
         ...(u.total_tokens !== undefined ? { totalTokens: u.total_tokens } : {}),

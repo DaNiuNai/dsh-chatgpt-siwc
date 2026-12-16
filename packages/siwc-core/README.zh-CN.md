@@ -28,18 +28,17 @@ SIWC 参考实现运行在 Node、浏览器或其他运行时之上。
 
 ## 缓存亲和性与前缀不变量
 
-任何采用 `siwc-core` 的宿主都应保持以下三条缓存亲和性不变量，以使 ChatGPT
-套餐路由稳定命中提示缓存：
+以下约定有助于保持请求前缀稳定。实际命中情况取决于服务端。
 
-1. **`session-id` HTTP 请求头 + `prompt_cache_key`：** 后端按 `session-id`
-   HTTP 请求头固定缓存亲和性，而不只是请求体字段。只要存在会话 ID，
+1. **会话标识。** 只要存在会话 ID，
    `siwc-core/core/engine/client` 中的 `buildRequestInit` 就会同时发送与
    `body.prompt_cache_key`（`sessionId`，超过 64 字符时取
    `sha256Hex(sessionId)`）相等的 `'session-id'` 请求头。
-2. **`systemPromptUpdate: 'in-history'`：** 宿主应声明
-   `systemPromptUpdate: 'in-history'`，仅将**开头**的系统消息映射为顶层
-   `instructions`，而把对话中途的系统提示更新作为 `developer` 项保留在原位
-   （`role: 'system' | 'developer'` 的 `SiwcItem`），以免上方已缓存前缀失效。
+2. **指令位置。** DSH 适配器声明 `systemPromptUpdate: 'in-history'`。
+   默认的 `instructionsPlacement: 'auto'` 会在 [GPT-6.2 及之后的模型](https://developers.openai.com/api/docs/guides/prompt-caching/#how-prefix-matching-works)
+   上把 `SiwcRequest.system` 放入首条开发者消息，旧模型和未知模型沿用顶层指令。
+   单次调用可选 `instructions`，DSH 自动模式会为非空 `options.system` 选择此策略。
+   选 `developer` 可强制使用首条开发者消息。历史中的 system 和 developer 项始终原位转为开发者消息。
 3. **零前缀污染与省略 `service_tier`：** 模型目录、`serviceTier`、
    `contextBudget`、`modelOverrides` 或用量遥测中的任何内容都绝不能进入
    `instructions` 或 `input`。当 `serviceTier` 为 `'default'`（或不受支持）

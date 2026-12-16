@@ -30,6 +30,7 @@
  */
 import { LlmAdapter } from '@deepseek-ai/dsh-llm';
 import type { GenerateOptions, LlmModelInfo, LlmProviderInfo, LlmResolvedModelInfo, ModelModality, ResolvedRetryPolicy, RetryPolicyConfig, StreamChunk } from '@deepseek-ai/dsh-llm';
+import type { InstructionsPlacement } from '#siwc-lib/constants';
 import type { SiwcImageReader, SiwcImageRef, SiwcImageTarget } from './images.ts';
 import type { PrefixCacheRecord } from './prefix-fingerprint.ts';
 import type { AccountsStore, CatalogModel, UsageWindowSnapshot } from './store.ts';
@@ -47,6 +48,8 @@ export interface SiwcAdapterOptions {
     apiBaseUrl?: string | (() => string | undefined);
     /** Reasoning effort materialized when a call names none; a provider keeps it live. */
     reasoningEffort?: string | (() => string | undefined);
+    /** Placement for the joined leading prompt. Defaults to model-aware auto. */
+    instructionsPlacement?: InstructionsPlacement | (() => InstructionsPlacement | undefined);
     /** Per-model metadata corrections; fills catalog silences, never contradicts a disclosed fact. */
     modelOverrides?: Record<string, ModelOverride> | (() => Record<string, ModelOverride> | undefined);
     /** Service tier preference (`'default'` omits `service_tier`; `'priority'` gates on model support). */
@@ -83,6 +86,7 @@ export declare class ChatGptSiwcAdapter extends LlmAdapter {
     private readonly storeSource;
     private readonly baseUrlSource;
     private readonly effortSource;
+    private readonly placementSource;
     private readonly modelOverridesSource;
     private readonly serviceTierSource;
     private readonly contextBudgetSource;

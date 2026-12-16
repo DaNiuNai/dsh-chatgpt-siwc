@@ -111,6 +111,7 @@ dsh plugin --profile web add github:DaNiuNai/dsh-chatgpt-siwc
 | `provider` | `siwc-dsh-core` | DSH 用来识别插件的模型服务名称。 |
 | `agentNameHint` | `DSH SIWC` | 首次授权时显示的应用名称。 |
 | `reasoningEffort` | 未设置 | 默认推理强度。单次请求明确指定了不支持的强度时会报错。 |
+| `instructionsPlacement` | `auto` | 系统提示位置。自动模式按模型版本选择。选 `instructions` 恢复顶层指令，选 `developer` 强制把合并的提示放入首条开发者消息。 |
 | `serviceTier` | `default` | 默认省略 `service_tier`。选 `priority` 时只向支持的模型请求加速。如果服务返回指明该字段的 HTTP 400 错误，插件会去掉该字段重试一次。 |
 | `contextBudget` | 未设置 | 所有模型的上下文长度上限。 |
 | `modelOverrides` | 未设置 | 单个模型的 `contextWindow` 优先于 `contextBudget`，仍受模型自身限制。仅当模型未提供推理强度列表时，才会使用 `efforts`。 |
@@ -163,6 +164,10 @@ dsh plugin --profile web add github:DaNiuNai/dsh-chatgpt-siwc
 ## 缓存实测
 
 插件每次都会重新发送对话内容。缓存命中率表示输入中有多少 token 可以复用，计算方式为 `cacheReadTokens / (inputTokens + cacheReadTokens)`。实际命中率会随对话而变化。
+
+**GPT-6.2 及之后的模型**在 `input` 之后处理顶层 `instructions`，这些 token 位于缓存断点之外。自动模式会将多轮会话开头的系统提示合并成首条 `developer` 消息，让它参与[前缀缓存](https://developers.openai.com/api/docs/guides/prompt-caching/#how-prefix-matching-works)。旧模型、无法识别的模型和带非空 `options.system` 的单次请求沿用顶层指令。中途更新保留在历史原位。
+
+升级或切换位置后，已有会话可能首次未命中。需要回退时，在插件设置中将「系统提示位置」改为「顶层指令」。在源码仓库运行 `node scripts/probe-prompt-cache.mjs` 可离线检查两种路径，默认不读账号、不联网。详见[对照探针](docs/WIKI.zh-CN.md#指令缓存探针)。下方历史数据没有测量这项改动的收益。
 
 [2.2.0 版本](CHANGELOG.zh-CN.md)的两次 DSH 实测结果如下。
 

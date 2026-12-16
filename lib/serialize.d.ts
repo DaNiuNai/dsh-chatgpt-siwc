@@ -4,7 +4,7 @@
  * `serializeRequest` keeps its exported contract: it turns a harness
  * `GenerateOptions` into the portable `SiwcRequest` IR and renders it through
  * the core wire builder (`siwc-core/core/wire/request`). The plan-usage contract —
- * `store:false`, `stream:true`, system prompts as top-level `instructions`
+ * `store:false`, `stream:true`, system prompts as `instructions` or developer items
  * (never `role:"system"` input items), function tools only, no refused fields —
  * is enforced by the builder; this layer rethrows the builder's `SiwcError` as
  * the host's `LlmError` with the identical code and message.
@@ -21,16 +21,15 @@
  * this route. The projection lives in the mapper's complete block walk so it
  * also enters tool-result content, which `projectImagesForTextModel` does not
  * walk. With `images` absent the wire bytes are exactly the pre-image-input
- * bytes (golden fixtures). Images only ever ride in user input items, which
- * follow the top-level `instructions`, so they never sit before the stable
- * system prefix. The portable builder still refuses a bare image reference.
+ * bytes for the selected placement. Images only ever ride in user input items.
+ * The portable builder still refuses a bare image reference.
  *
  * Prompt caching (0.2.1-rc.5):
  * - `prompt_cache_key` = the harness session id (hashed when longer than
  *   64 chars), stable across every turn of one session.
  * - The adapter mirrors this value in the `session-id` request header as a
  *   cache-affinity hint. Cache-hit effectiveness remains route-dependent.
- * - Only the LEADING system messages become `instructions`. A later system
+ * - Only LEADING system messages join the reusable prompt. A later system
  *   message (DSH sends one when the prompt changes, because the adapter
  *   declares `systemPromptUpdate: 'in-history'`) becomes a developer item
  *   in place, so the cached prefix above it survives.
@@ -43,6 +42,7 @@
  * @module dsh-chatgpt-siwc/serialize
  */
 import type { GenerateOptions, ModelModality } from '@deepseek-ai/dsh-llm';
+import type { InstructionsPlacement } from '#siwc-lib/constants';
 import type { ResponsesRequest } from '#siwc-lib/core/wire/request';
 import type { PreparedImage } from './images.ts';
 export { EFFORT_MAP, promptCacheKey, replayKey } from '#siwc-lib/core/wire/request';
@@ -83,4 +83,5 @@ export declare function serializeRequest(options: GenerateOptions, defaults?: {
     replayKey?: string;
     serviceTier?: 'default' | 'priority';
     images?: SerializeImages;
+    instructionsPlacement?: InstructionsPlacement;
 }): ResponsesRequest;

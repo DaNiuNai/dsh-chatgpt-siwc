@@ -6,6 +6,13 @@ All notable changes to `dsh-chatgpt-siwc`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- Make leading system prompts eligible for caching on GPT-6.2 and later by sending a first `developer` message. Older models, unknown IDs and one-shot requests with nonempty `options.system` keep the previous behavior. Changing the prefix may cause a cold start.
+- Add the `instructionsPlacement` setting with `auto`, `instructions` and `developer` options. Use `instructions` to roll back.
+- Extend `prefixLog` with previous input, cache gap, reuse rate, optional cache writes and placement. Its `promptCacheKey` now contains a digest. The wire session key is unchanged.
+- Add an [instruction cache probe](docs/WIKI.md#instruction-cache-probe) and offline regression tests. Live SIWC testing is opt-in. Cache savings have yet to be measured.
+
 ## 2.3.1-local.2 — 2026-12-16
 
 - Support DSH `0.3.0-rc.2` image requests with separate hard and preferred byte limits. Keep `maxBytes` for DSH 0.2 and the 20 MiB limit per image.

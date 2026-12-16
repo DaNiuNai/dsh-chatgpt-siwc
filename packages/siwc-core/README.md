@@ -30,19 +30,19 @@ browser, or another runtime as a clean-room SIWC reference.
 
 ## Cache-affinity & prefix invariants
 
-Any harness adopting `siwc-core` should preserve three cache-affinity
-invariants so the ChatGPT plan route hits the prompt cache consistently:
+These conventions preserve stable request prefixes. Cache hits depend on the server.
 
-1. **`session-id` HTTP header + `prompt_cache_key`:** The backend pins cache
-   affinity on the `session-id` HTTP header, not the body field alone.
+1. **Session identity.**
    `buildRequestInit` in `siwc-core/core/engine/client` emits `'session-id'`
    equal to `body.prompt_cache_key` (`sessionId`, or `sha256Hex(sessionId)` when
    longer than 64 chars) whenever a session id is present.
-2. **`systemPromptUpdate: 'in-history'`:** Hosts must declare
-   `systemPromptUpdate: 'in-history'` and map only **leading** system messages
-   to top-level `instructions`, leaving mid-conversation system updates in place
-   as `developer` items (`SiwcItem` with `role: 'system' | 'developer'`) so the
-   prefix above them stays cached.
+2. **Instruction placement.** DSH declares `systemPromptUpdate: 'in-history'`.
+   With `instructionsPlacement: 'auto'` (default), the builder places
+   `SiwcRequest.system` in the first developer message [starting with GPT-6.2](https://developers.openai.com/api/docs/guides/prompt-caching/#how-prefix-matching-works)
+   and keeps top-level instructions on older or unknown models. Select
+   `instructions` for one-shot guidance, as DSH does for nonempty
+   `options.system`, or `developer` to force the first message. System and
+   developer items in history render as developer messages in place.
 3. **Zero prefix contamination & `service_tier` omission:** Nothing from the
    model catalog, `serviceTier`, `contextBudget`, `modelOverrides`, or usage
    telemetry may ever enter `instructions` or `input`. When `serviceTier` is

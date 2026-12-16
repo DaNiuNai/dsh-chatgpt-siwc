@@ -9,6 +9,7 @@
  *
  * @module dsh-chatgpt-siwc/core/ir
  */
+import type { InstructionsPlacement } from '../constants.ts';
 /** Conversation roles the IR carries (a system prompt may also ride as `system`). */
 export type SiwcRole = 'system' | 'developer' | 'user' | 'assistant' | 'tool';
 /**
@@ -84,7 +85,7 @@ export interface SiwcToolSpec {
     parameters: Record<string, unknown>;
 }
 /**
- * The semantic request. `system` is the joined top-level instructions; `effort`
+ * The semantic request. `system` is the joined leading prompt; `effort`
  * is the resolved raw effort string the wire builder validates against the
  * Responses vocabulary. `reasoningSummary` preserves the adapter's summary
  * toggle (false omits `reasoning.summary` even when reasoning is enabled).
@@ -92,6 +93,8 @@ export interface SiwcToolSpec {
 export interface SiwcRequest {
     model: string;
     system?: string;
+    /** Auto places reusable guidance by model version. Use instructions for one-shot guidance. */
+    instructionsPlacement?: InstructionsPlacement;
     items: readonly SiwcItem[];
     tools?: readonly SiwcToolSpec[];
     effort?: string;

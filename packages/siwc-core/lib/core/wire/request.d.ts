@@ -3,7 +3,7 @@
  *
  * Renders the portable SiwcRequest IR into the public `POST /v1/responses` body
  * under a plan token, enforcing the plan-usage contract by omission:
- * `store:false`, `stream:true`, system prompts as top-level `instructions`
+ * `store:false`, `stream:true`, system prompts as `instructions` or developer messages
  * (never `role:"system"` input items), function tools only, and none of the
  * refused fields (`max_output_tokens`, `temperature`, `top_p`,
  * `prompt_cache_retention`, `truncation`, `metadata`, `user`).
