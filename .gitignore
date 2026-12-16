@@ -1,0 +1,39 @@
+# Node.js 依赖和本地缓存
+node_modules/
+.npm/
+.pnpm-store/
+.cache/
+
+# 保留两个包的 lib/，DSH 从 Git 安装时不会自动运行 build
+dist/
+*.tsbuildinfo
+*.tgz
+
+# 测试产物
+coverage/
+.vitest/
+
+# 本地环境变量和 npm 凭据
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.sample
+!.env.template
+.npmrc
+
+# DSH 和 SIWC 本地状态，包括令牌、锁文件和临时副本
+.dsh/
+.credentials.yaml
+accounts.json
+accounts.json.*
+host.json
+host.json.*
+
+# 日志、编辑器和系统文件
+*.log
+*.tmp
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

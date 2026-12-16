@@ -1,0 +1,7 @@
+# Harness bundle insertion for the SIWC provider.
+- insert:
+    - id: dsh-chatgpt-siwc
+      name: dsh-chatgpt-siwc
+      config:
+        provider: siwc-dsh-core
+        agentNameHint: DSH SIWC
