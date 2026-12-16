@@ -1,30 +1,30 @@
-## Use ChatGPT in DeepSeek Harness
+## 在 DeepSeek Harness 里使用 ChatGPT
 
-You need a ChatGPT Plus or Pro account that allows plan access in other apps. Chats count toward your plan limits.
+你需要一个支持在第三方应用中使用的 ChatGPT Plus 或 Pro 账户。对话会消耗你的套餐额度。
 
-1. Under **ChatGPT account**, select **Sign in with ChatGPT**.
-2. In your browser, sign in and allow the plugin to use your ChatGPT plan.
-3. Return to the plugin. When you see **Plan access granted**, choose a model in DeepSeek Harness and start chatting.
+1. 在插件的 **ChatGPT 账户** 下点击 **使用 ChatGPT 登录**。
+2. 在浏览器中登录，并允许插件使用你的 ChatGPT 套餐。
+3. 回到插件页面。看到 **已授权使用套餐** 后，在 DeepSeek Harness 中选择模型，开始对话。
 
-If you only see **Signed in**, select **Sign in again** and allow plan access. If the model list is empty, select **Refresh models**.
+如果只显示 **已登录**，请点击 **重新登录** 并允许使用套餐。模型列表为空时，点击 **刷新模型列表**。
 
-### Did the page fail to load after approval?
+### 授权后页面打不开？
 
-Sign-in may need one more step if the browser and DeepSeek Harness are on different devices.
+如果浏览器和 DeepSeek Harness 在不同的设备上，登录可能无法自动完成。
 
-1. If you haven’t approved access yet, select **Copy sign-in link**, open the link in your browser, and approve access.
-2. Copy the full address starting with `http://127.0.0.1:` from the address bar, even if the page says it can’t connect.
-3. Paste it into **Address after approval** in the plugin and select **Complete sign-in**. Keep this address private. It contains a temporary sign-in code.
+1. 如果还没授权，点击 **复制登录链接**，在浏览器中打开链接并授权。
+2. 授权后，复制地址栏中以 `http://127.0.0.1:` 开头的完整网址。即使页面提示无法连接，也可以复制。
+3. 回到插件页面，粘贴到 **授权后的网址**，点击 **完成登录**。网址中包含临时授权码，请勿分享。
 
-### Usage and settings
+### 用量和设置
 
-- Select **Manage plan usage** to check your limits and set a limit for this app in ChatGPT. The plugin tracks usage on this device.
-- **Fast** mode requests faster replies on supported models. Speed may stay the same and you may use up your plan allowance sooner.
-- You can limit context length, show hidden chat models, or add reasoning levels for models that don’t list them. Select **Save settings** to apply your changes.
-- Only models that support images can see pictures you attach directly. Other models receive a text placeholder. Files and attachments in tool results also appear as text.
+- 点击 **管理套餐用量**，可以在 ChatGPT 中查看额度、设置此应用的用量上限。插件页面显示的是本机记录的用量。
+- **快速** 模式仅对支持的模型发出加速请求，实际速度可能不变，额度可能消耗得更快。
+- 你可以设置上下文长度上限、显示隐藏的聊天模型，或为未列出推理强度的模型补充选项。修改后点击 **保存设置**。
+- 只有支持图片的模型才能看到你直接发送的图片。其他模型只会收到文字占位符。文件和工具结果中的附件也只以文字表示。
 
-You sign in on OpenAI’s website. The plugin saves sign-in details on the device running DeepSeek Harness and sends model requests directly to `api.openai.com` by default. You can sign out at any time or disconnect the app in ChatGPT settings.
+插件通过 OpenAI 的登录页面授权，登录信息保存在运行 DeepSeek Harness 的设备上。模型请求默认直接发往 `api.openai.com`。你可以随时退出登录，或在 ChatGPT 设置中断开此应用。
 
-If sign-in fails, check the step and error code on the plugin page. Run `dsh-chatgpt-siwc doctor` to check the installation or `dsh-chatgpt-siwc discover` to check sign-in and models. Neither command prints access tokens.
+如果登录失败，请查看页面上的失败步骤和错误码。也可以运行 `dsh-chatgpt-siwc doctor` 检查安装，或运行 `dsh-chatgpt-siwc discover` 查看登录状态和模型列表。这些命令不会显示登录令牌。
 
-This community plugin is independent of OpenAI and DeepSeek. Neither company endorses it.
+本插件由社区开发，与 OpenAI 或 DeepSeek 无隶属关系，也未获其背书。

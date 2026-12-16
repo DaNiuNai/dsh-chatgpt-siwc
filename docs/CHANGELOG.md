@@ -1,7 +1,5 @@
 # 更新日志
 
-[English](CHANGELOG.md) | **简体中文**
-
 `dsh-chatgpt-siwc` 的所有重要变更。格式遵循
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)；版本遵循
 [语义化版本](https://semver.org/spec/v2.0.0.html)。
@@ -11,7 +9,8 @@
 - GPT-6.2 及后续版本默认把开头的静态系统提示放入首条 `developer` 消息，以便参与提示缓存。旧模型、未知模型和带非空 `options.system` 的单次请求保持原行为。切换前缀可能触发一次冷启动。
 - 新增「系统提示位置」设置 `instructionsPlacement`，可选 `auto`、`instructions` 或 `developer`。选择 `instructions` 可回退。
 - `prefixLog` 新增上次总输入、缓存差值、复用率、可选写入量与指令位置。回调的 `promptCacheKey` 改为摘要，线上请求中的会话键不变。
-- 新增[指令缓存探针](docs/WIKI.zh-CN.md#指令缓存探针)与离线回归测试。真实 SIWC 测试须显式启用，尚未测量缓存收益。
+- 新增[指令缓存探针](WIKI.md#指令缓存探针)与离线回归测试。真实 SIWC 测试须显式启用，尚未测量缓存收益。
+- 项目文档统一为简体中文。根目录保留 [README.md](../README.md)，其余文档移至 `docs/`。各语言的插件详情页共用[插件使用说明](DETAIL.md)。
 
 ## 2.3.1-local.2 — 2026-12-16
 
@@ -132,8 +131,7 @@
 - **实时 DSH 会话提示缓存实测：** `10,353,568` tokens 时为 **98%**，
   `17,641,483` tokens 时为 **96.8%**（`17,071,616` 命中缓存；由 97% 更正——记录的
   `491,419` 未命中使总量中有 `78,448` 个 token 原因不明）；
-  同任务 Codex CLI A/B 对比另行独立进行（`docs/WIKI.zh-CN.md`、
-  `README.zh-CN.md`、`docs/DETAIL.zh.md`）。
+  同任务 Codex CLI A/B 对比另行独立进行。详见[实测记录](WIKI.md#结果与证据)。
 - **工作流 C 实时探针（`scripts/probe-v220.mjs`，不随包发布）：** 对
   `gpt-6.2-astra` 的单轮 `service_tier: 'priority'` 探针返回 HTTP `200`
   （`1,391 ms`，`response.created` 为 `auto`，`response.completed` 为
@@ -141,10 +139,8 @@
   `x-codex-safety-buffering-faster-model: gpt-6-luna`）；四轮会话中途切换探针
   确认 Turn 2 达到 `52.32%` 热命中（`2,176 / 4,159` tokens），并在切换
   `serviceTier`（Turn 3）或模型（Turn 4）时落在冷缓存（`0` 命中）。
-- **Wiki 精简与双语同步：** 通过 `scripts/sync-wiki.mjs` 将
-  `dsh-siwc-native.wiki` 精简为 `Home.md` + `Home-zh-CN.md`（删除 12 个旧页面并
-  重写相对链接），刷新 `docs/WIKI.zh-CN.md` 中的 `source_sha256`，并在
-  `tests/release-artifact.test.ts` 中加入 `CHANGELOG.zh-CN.md`。
+- 当时的 GitHub Wiki 精简为中英文首页，删除 12 个旧页面并重写相对链接。
+  同步更新译文校验值，并将中文更新日志纳入发布包测试。
 
 ## 2.1.0 — 2026-12-02（已发布：`v2.1.0`，npm `latest`）
 
@@ -254,7 +250,7 @@
   `locale/zh.json`、`visual/icon.svg`）：新增 `icon: "./visual/icon.svg"`、
   `exports["./discover"]`、`dsh.manifestVersion: 1`、
   `dsh.bundle.listedByDefault: true`、`dsh.bundle.patch`、`dsh.client`，
-  以及指向 `docs/DETAIL.md` / `docs/DETAIL.zh.md` 的双语插件描述。
+  以及包含详情页链接的双语插件描述。
 - **`siwc_discover` DSH 工具**（`src/discover.ts`，在 `src/index.ts` 中通过
   `ctx.inject(['tools'], ...)` 可选注册，同时保持 `inject = ['llm']` 不变）：
   与宿主无关、不含令牌、不含 PII 的插件身份、认证/套餐就绪状态、缓存或实时模型、
@@ -326,8 +322,7 @@
 
 ### 文档
 
-- README、`docs/DETAIL*`、`docs/WIKI*` 和本更新日志均为英文/简体中文成对，
-  章节结构一致。
+- 当时的 README、插件使用说明、技术手册和更新日志提供了章节一致的中英文版本。
 - GitHub wiki（`dsh-siwc-native.wiki.git`）为 Home、Install、Sign-in、
   Models & Overrides、Caching、Troubleshooting、Changelog 提供成对页面。
 
@@ -350,7 +345,7 @@
 - **图片和文件输入在线上协议仍是纯文本。**核心能携带解析好的内联图片字节；
   宿主映射器尚未填充它们。
 - **实时缓存探针尚未运行。**本插件的提示缓存命中率未测量；独立的 Kogen 基准
-  证据引自 `docs/WIKI.md`，不是对本构建的测量。
+  证据引自[技术手册](WIKI.md#结果与证据)，不是对本构建的测量。
 - **实时 Ultra 推理尚未测试。**
 - **包名仍带有 ChatGPT 标记**（`dsh-chatgpt-siwc`）。改名是一个单独的、由
   操作者把关的决定；此处不变。

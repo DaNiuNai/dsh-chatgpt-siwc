@@ -1,7 +1,5 @@
 # 安全策略
 
-[English](SECURITY.md) | 简体中文
-
 ## 本插件如何处理凭据
 
 - 登录使用官方的 Sign in with ChatGPT（SIWC）OAuth 流程，带 PKCE（S256）。

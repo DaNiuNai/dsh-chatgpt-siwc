@@ -1,96 +1,94 @@
 <div align="center">
 
-English | [简体中文](README.zh-CN.md)
-
 <h1>dsh-chatgpt-siwc</h1>
-<h3>Use your ChatGPT plan in DeepSeek Harness</h3>
+<h3>在 DeepSeek Harness 里使用你的 ChatGPT 套餐</h3>
 
-[![License](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)](LICENSE)
+[![许可](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%5E24.22.3%20%7C%7C%20%3E%3D26.13.1-339933?style=for-the-badge&logo=node.js&logoColor=white)](package.json)
 [![DSH](https://img.shields.io/badge/DSH-0.3.0--rc.2%20%7C%200.2.2--rc.5-4D6BFE?style=for-the-badge)](package.json)
-[![Prompt cache](https://img.shields.io/badge/prompt%20cache-96.8%25%20measured-555555?style=for-the-badge)](#cache-evidence)
+[![提示缓存](https://img.shields.io/badge/提示缓存-96.8%25%20实测-555555?style=for-the-badge)](#缓存实测)
 
-[![Wiki](https://img.shields.io/badge/docs-Wiki-0969DA)](https://github.com/calisweetleaf/dsh-siwc-native/wiki) [![GitHub repository](https://img.shields.io/badge/source-GitHub-181717?logo=github)](https://github.com/DaNiuNai/dsh-chatgpt-siwc) [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/calisweetleaf/badge.svg)](https://hub.xerj.org/contributors/calisweetleaf)
+[![技术手册](https://img.shields.io/badge/文档-Wiki-0969DA)](docs/WIKI.md) [![GitHub 仓库](https://img.shields.io/badge/source-GitHub-181717?logo=github)](https://github.com/DaNiuNai/dsh-chatgpt-siwc) [![XERJ 语料库贡献者](https://img.shields.io/badge/XERJ语料库-贡献者-8A2BE2)](https://hub.xerj.org/contributors/calisweetleaf)
 
 </div>
 
-Choose a ChatGPT model and start chatting in DeepSeek Harness (DSH). You’ll need a **ChatGPT Plus or Pro account** that allows plan access in other apps. Chats count toward your plan limits.
+这个插件让你在 DeepSeek Harness（DSH）里选择 ChatGPT 模型并开始对话。你需要一个允许在其他应用中使用套餐的 **ChatGPT Plus 或 Pro 账户**。对话会消耗你的套餐额度。
 
-## Install
+## 安装
 
-1. In DSH, open **Plugins → Add plugin**.
-2. Paste the following line and select **Install**.
+1. 在 DSH 中打开 **插件 → 添加插件**。
+2. 粘贴下面这行，点击 **安装**。
 
    ```text
    github:DaNiuNai/dsh-chatgpt-siwc
    ```
 
-3. Enable the plugin. Restart DSH if prompted.
+3. 启用插件。如果 DSH 提示重启，请按提示操作。
 
-The repository includes the compiled plugin, so you can skip the build. Use the full address above. Entering only `dsh-chatgpt-siwc` installs the [upstream npm package](https://www.npmjs.com/package/dsh-chatgpt-siwc).
+仓库已包含编译好的插件，安装时无需自行构建。请使用上面的完整地址。只填 `dsh-chatgpt-siwc` 会安装 [npm 上的上游版本](https://www.npmjs.com/package/dsh-chatgpt-siwc)。
 
 <details>
-<summary>Compatible versions, terminal install and rollback</summary>
+<summary>兼容版本、命令行安装和回退</summary>
 
-This version has been tested with DSH `0.3.0-rc.2` and `0.2.2-rc.5`. DSH `0.3.0-rc.2` requires Node.js `^24.22.3 || >=26.13.1`.
+本仓库已在 DSH `0.3.0-rc.2` 和 `0.2.2-rc.5` 上验证。DSH `0.3.0-rc.2` 要求 Node.js `^24.22.3 || >=26.13.1`。
 
-To install the plugin in your DSH `web` profile from a terminal, run the following command.
+如需在终端安装到 DSH 的 `web` 配置中，请运行以下命令。
 
 ```bash
 dsh plugin --profile web add github:DaNiuNai/dsh-chatgpt-siwc
 ```
 
-If you see `spawn pnpm ENOENT`, check that DSH can run `pnpm`.
+如果出现 `spawn pnpm ENOENT`，请检查 DSH 能否运行 `pnpm`。
 
-To go back to [v2.3.1-local.1](https://github.com/DaNiuNai/dsh-chatgpt-siwc/tree/v2.3.1-local.1) on DSH 0.2, install `github:DaNiuNai/dsh-chatgpt-siwc#v2.3.1-local.1`.
+在 DSH 0.2 上如需回退到 [v2.3.1-local.1](https://github.com/DaNiuNai/dsh-chatgpt-siwc/tree/v2.3.1-local.1)，安装时填入 `github:DaNiuNai/dsh-chatgpt-siwc#v2.3.1-local.1`。
 
 </details>
 
-## Sign-in
+## 登录
 
-1. Open the plugin page. Under **ChatGPT account**, select **Sign in with ChatGPT**.
-2. In your browser, sign in and allow the plugin to use your ChatGPT plan.
-3. Return to the plugin page. Once you see **Plan access granted**, choose a model in DSH and start chatting.
+1. 打开插件页面，在 **ChatGPT 账户** 下点击 **使用 ChatGPT 登录**。
+2. 在浏览器中登录，允许插件使用你的 ChatGPT 套餐。
+3. 回到插件页面。看到 **已授权使用套餐** 后，在 DSH 的模型选择器中选择模型，开始对话。
 
-**Only seeing “Signed in”?** The plugin also needs permission to use your plan. Select **Sign in again** and allow plan access. You can check usage and set a limit for this app in [ChatGPT settings](https://chatgpt.com/settings/usage).
+**只显示“已登录”？** 插件还需要使用套餐的权限。点击 **重新登录**，在授权页允许使用套餐。你可以在 [ChatGPT 用量设置](https://chatgpt.com/settings/usage)中查看用量，也可以为这个应用单独设置上限。
 
-**Can’t find a model?** Check that the plugin has plan access, then select **Refresh models**. If ChatGPT is temporarily unavailable, the plugin tries to show the last saved list. Turn on **Show hidden chat models** to include hidden chat models in the picker.
+**找不到模型？** 先确认已授权使用套餐，再点击 **刷新模型列表**。如果暂时连不上 ChatGPT，插件会尝试显示上次保存的列表。列表里标为“默认隐藏”的模型需要在设置中打开 **显示隐藏的聊天模型**。
 
-### The browser can’t connect after approval
+### 授权后浏览器提示无法连接
 
-If your browser and DSH run on different devices, the browser may be unable to send the sign-in result back automatically. Keep the plugin page open.
+当浏览器和 DSH 在不同设备上时，登录结果可能无法自动传回插件。请保持插件页面打开。
 
-1. If you haven’t approved access yet, select **Copy sign-in link**, open it in a browser, and approve access.
-2. After approval, copy the full address starting with `http://127.0.0.1:` from your browser’s address bar. You can do this even if the page won’t load.
-3. Paste it into **Address after approval** on the plugin page and select **Complete sign-in**.
+1. 如果还没授权，点击 **复制登录链接**，在浏览器中打开链接并授权。
+2. 授权后，从浏览器地址栏复制以 `http://127.0.0.1:` 开头的完整网址。即使网页打不开，也可以复制。
+3. 回到插件页面，把网址粘贴到 **授权后的网址**，点击 **完成登录**。
 
-Keep this address private. It includes a temporary sign-in code. If sign-in times out, start again and use the new address.
+这个网址包含临时授权码，请勿分享。每次登录的链接都不同。如果登录超时，请重新登录并使用新网址。
 
-### Other common issues
+### 其他常见问题
 
-| Problem | What to do |
+| 遇到的问题 | 可以怎么做 |
 | --- | --- |
-| Sign-in failed | Check the step and error code on the plugin page. Make sure the device running DSH can reach `auth.openai.com` and `api.openai.com`. |
-| Usage limit reached | Check both your plan limit and this app’s limit in [ChatGPT settings](https://chatgpt.com/settings/usage). Local totals alone can’t tell you how much you have left. |
-| Changes didn’t take effect | Select **Save settings** before leaving the page, including after you select **Reset**. |
-| Account file locked | Close all DSH and SIWC processes. Confirm that the process holding the lock has stopped. If the lock remains, delete only the matching `.lock` file and retry. **Never delete or share the account file.** |
+| 登录失败 | 查看插件显示的失败步骤和错误码。检查运行 DSH 的设备能否访问 `auth.openai.com` 和 `api.openai.com`。 |
+| 提示达到用量上限 | 在 [ChatGPT 设置](https://chatgpt.com/settings/usage)中分别检查套餐总额度和此应用的上限。插件记录的本机用量不能用来推算剩余额度。 |
+| 设置没有生效 | 修改后点击 **保存设置**，再离开页面。点击 **重置** 后也需要保存。 |
+| 账户文件已锁定 | 先退出所有 DSH 和 SIWC 进程。确认占用文件的进程已停止后，如果锁文件仍在，只删除对应的 `.lock` 文件再重试。**不要删除或分享账户文件**。 |
 
-## Configuration
+## 配置
 
-You can start with the defaults. Select **Save settings** to apply changes without restarting DSH.
+首次使用可保留默认设置。在插件页面点击 **保存设置** 后即可生效，无需重启 DSH。
 
-| Setting | What it does |
+| 设置 | 作用 |
 | --- | --- |
-| Default reasoning effort | Controls how much the model thinks before replying. A setting in the chat takes priority. If a model doesn’t support your chosen default, it uses its own. |
-| Response speed | Standard is the default. Fast mode asks supported models for quicker replies. Speed may stay the same and you may use up your plan allowance sooner. |
-| Context limit | Limits how much conversation a model can use at once, measured in tokens. Enter a whole number above 0 or leave it blank. Each model’s own limit still applies. |
-| Show hidden chat models | Off by default. Turn it on to add hidden chat models to the model picker. |
-| Settings by model | Set a context limit for one model or supply reasoning levels if the model doesn’t list them. Leave blank to clear custom settings. |
+| 默认推理强度 | 设置模型回答前的思考程度。对话里单独选择的强度优先。如果模型不支持你设置的默认强度，会使用模型自己的默认值。 |
+| 回复速度 | 默认为“标准”。“快速”会向支持的模型请求加速，实际速度可能不变，套餐额度可能消耗得更快。 |
+| 上下文长度上限 | 限制模型一次能参考多少对话内容，以 token 为单位。填大于 0 的整数或留空。实际长度不会超过模型上限。 |
+| 显示隐藏的聊天模型 | 默认关闭。开启后，模型选择器会显示默认隐藏的聊天模型。 |
+| 单个模型的设置 | 可以单独限制上下文长度。如果模型没有列出推理强度，还可以补充选项。留空可清除自定义设置。 |
 
 <details>
-<summary>JSON example for one model</summary>
+<summary>为单个模型填写 JSON</summary>
 
-Replace `MODEL_ID` with an ID from your model list. If you only want to limit context length, omit `efforts`. Use the English IDs for reasoning levels. Run `dsh-chatgpt-siwc models` to see the levels each model reports.
+把下面的 `MODEL_ID` 换成模型列表中的实际 ID。只想限制上下文长度时，去掉 `efforts` 这一项即可。推理强度的名称请使用模型支持的英文标识，可通过 `dsh-chatgpt-siwc models` 查看。
 
 ```json
 {
@@ -104,86 +102,86 @@ Replace `MODEL_ID` with an ID from your model list. If you only want to limit co
 </details>
 
 <details>
-<summary>Configuration keys and defaults</summary>
+<summary>配置文件中的字段和默认值</summary>
 
-| Key | Default | Purpose |
+| 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `provider` | `siwc-dsh-core` | Name DSH uses to find this provider. |
-| `agentNameHint` | `DSH SIWC` | App name shown when you first approve access. |
-| `reasoningEffort` | Unset | Default reasoning effort. An explicit request for an unsupported level fails. |
-| `instructionsPlacement` | `auto` | Selects system prompt placement by model version. Choose `instructions` to restore the top-level field or `developer` to force the joined prompt into the first developer message. |
-| `serviceTier` | `default` | Omits `service_tier` by default. With `priority`, the plugin requests Fast only on supported models. If the service returns HTTP 400 for that field, the plugin retries once without it. |
-| `contextBudget` | Unset | Context limit across models. |
-| `modelOverrides` | Unset | A model’s `contextWindow` takes priority over `contextBudget` up to the model’s own limit. `efforts` supplies missing reasoning levels. |
-| `includeHiddenModels` | `false` | To show the utility models `codex-auto-review` and `gpt-reserve`, also list them in `modelOverrides`. |
-| `apiBaseUrl` | `https://api.openai.com/v1` | Accepts addresses on `https://api.openai.com` and local loopback addresses. Only use a local server you trust. |
-| `storePath` | `chatgpt-siwc/accounts.json` under the DSH home folder | Location of the account file and sign-in credentials. |
-| `streamIdleTimeoutMs` | `300000` | Maximum wait for the first response or the next data, in milliseconds. Set this in the configuration file. |
+| `provider` | `siwc-dsh-core` | DSH 用来识别插件的模型服务名称。 |
+| `agentNameHint` | `DSH SIWC` | 首次授权时显示的应用名称。 |
+| `reasoningEffort` | 未设置 | 默认推理强度。单次请求明确指定了不支持的强度时会报错。 |
+| `instructionsPlacement` | `auto` | 系统提示位置。自动模式按模型版本选择。选 `instructions` 恢复顶层指令，选 `developer` 强制把合并的提示放入首条开发者消息。 |
+| `serviceTier` | `default` | 默认省略 `service_tier`。选 `priority` 时只向支持的模型请求加速。如果服务返回指明该字段的 HTTP 400 错误，插件会去掉该字段重试一次。 |
+| `contextBudget` | 未设置 | 所有模型的上下文长度上限。 |
+| `modelOverrides` | 未设置 | 单个模型的 `contextWindow` 优先于 `contextBudget`，仍受模型自身限制。仅当模型未提供推理强度列表时，才会使用 `efforts`。 |
+| `includeHiddenModels` | `false` | 打开后，如要显示工具模型 `codex-auto-review` 和 `gpt-reserve`，还需在 `modelOverrides` 中列出它们。 |
+| `apiBaseUrl` | `https://api.openai.com/v1` | 只接受 `https://api.openai.com` 下的地址或本机回环地址。仅在信任本机服务时使用后者。 |
+| `storePath` | DSH 主目录下的 `chatgpt-siwc/accounts.json` | 保存账户和登录凭证的文件路径。 |
+| `streamIdleTimeoutMs` | `300000` | 等待首次响应或下一段数据的最长时间，单位为毫秒。此项在配置文件中设置。 |
 
 </details>
 
-## Images and files
+## 图片和文件
 
-Only models that support images can see pictures you attach directly to a message. Other models receive a text placeholder. Files and attachments in tool results also appear as text.
+只有支持图片输入的模型才能看到你直接发在消息里的图片。其他模型收到的是文字占位符。文件和工具结果中的附件也只以文字表示。
 
-Supported formats are PNG, JPEG, WebP and GIF. The limit is 20 MiB per processed image and 64 MiB of Base64 image data per request. Image input and Ultra reasoning have yet to be tested against the live API.
+支持 PNG、JPEG、WebP 和 GIF。每张图片处理后最多 20 MiB，每次请求的图片转为 Base64 后合计最多 64 MiB。图片输入和 Ultra 推理尚未通过真实 API 验证。
 
-## Account and privacy
+## 账户与隐私
 
-The plugin uses OpenAI’s **Sign in with ChatGPT**. By default, model requests go directly to OpenAI’s public Responses API using your account. The plugin doesn’t pool accounts, use a third-party relay, read or write `~/.codex/auth.json`, or contact the Codex backend.
+插件使用 OpenAI 的 **Sign in with ChatGPT** 登录。模型请求默认直接发往 OpenAI 的公共 Responses API。插件只使用你的账户。它不经过账户池或第三方中转，不读写 `~/.codex/auth.json`，也不访问 Codex 后端。
 
-The plugin saves your credentials on the device running DSH. When you select **Sign out**, the plugin asks OpenAI to end the session and clears local credentials. It keeps the app registration for next time. You can also disconnect the app in ChatGPT settings.
+登录凭证保存在运行 DSH 的设备上。点击 **退出登录** 后，插件会尝试让 OpenAI 结束本次会话，并清除本机登录凭证。应用注册信息会保留，方便下次登录。你也可以在 ChatGPT 设置中断开此应用。
 
 <details>
-<summary>Sign-in checks and local storage</summary>
+<summary>登录验证和本地存储细节</summary>
 
-On first sign-in the plugin registers the app through OAuth and saves its app ID. Each sign-in uses a fresh `state` and `nonce` and verifies the code with PKCE (S256). A manually pasted address goes only to the local sign-in service for that attempt on `127.0.0.1` and goes through the same checks.
+首次登录时，插件通过 OAuth 注册应用并保存应用 ID。每次登录都使用新的 `state` 和 `nonce`，通过 PKCE（S256）验证授权码。手动粘贴的网址也要通过同样的验证，且只会转交给本次登录在 `127.0.0.1` 上的本地服务。
 
-The plugin verifies the identity token’s signature, issuer, intended app and `nonce`. Model calls require the `chatgpt.tokens.use.direct` permission. Requests use `store: false` and `stream: true`. The plugin supports function tools only.
+插件会校验身份凭证的签名、签发方、目标应用和 `nonce`。只有取得 `chatgpt.tokens.use.direct` 权限后，才能调用模型。模型请求使用 `store: false` 和 `stream: true`。插件只支持函数工具。
 
-The default account file is `chatgpt-siwc/accounts.json` (mode `0600`, directory `0700`). A separate `host.json` stores the device ID. File locks and atomic writes prevent processes from updating the same credentials at the same time.
+默认账户文件为 `chatgpt-siwc/accounts.json`，权限为 `0600`，所在目录权限为 `0700`。同目录的 `host.json` 保存设备标识。插件使用文件锁和原子写入，避免多个进程同时更新登录凭证。
 
 </details>
 
-## CLI
+## 命令行（CLI）
 
-If `dsh-chatgpt-siwc` is available in your terminal, use these commands to sign in or check your setup. Commands don’t print sign-in tokens. Add `--lang zh` or `--lang en` to choose a language.
+在终端中可以使用 `dsh-chatgpt-siwc` 登录或排查问题。命令不会打印登录令牌。加上 `--lang zh` 或 `--lang en` 可以切换提示语言。
 
-| Command | What it does |
+| 命令 | 用途 |
 | --- | --- |
-| `dsh-chatgpt-siwc login` | Sign in. Add `--no-browser` to open the link yourself or `--new` to register a new app. |
-| `dsh-chatgpt-siwc status` | Check the current account and plan access. |
-| `dsh-chatgpt-siwc models` | Update and list models and reasoning levels. |
-| `dsh-chatgpt-siwc discover` | Check the plugin, sign-in and models. Use `--refresh` to update models or `--json` for JSON output. |
-| `dsh-chatgpt-siwc doctor` | Check the loaded version, install location, account file, lock and sign-in port. |
-| `dsh-chatgpt-siwc logout` | Sign out. Adding `--purge` also deletes the local record for this account. |
-| `dsh-chatgpt-siwc help` | List all options. |
+| `dsh-chatgpt-siwc login` | 登录。加 `--no-browser` 可手动打开链接，加 `--new` 可注册新应用。 |
+| `dsh-chatgpt-siwc status` | 查看当前账户和套餐权限。 |
+| `dsh-chatgpt-siwc models` | 更新并列出模型和推理强度。 |
+| `dsh-chatgpt-siwc discover` | 查看插件、登录状态和模型。加 `--refresh` 更新模型，加 `--json` 输出 JSON。 |
+| `dsh-chatgpt-siwc doctor` | 检查实际加载的版本、安装位置、账户文件、锁和登录端口。 |
+| `dsh-chatgpt-siwc logout` | 退出登录。加 `--purge` 会同时删除该账户的本地记录。 |
+| `dsh-chatgpt-siwc help` | 查看完整参数。 |
 
-If DSH has the tools service enabled, you can also check sign-in and models with `siwc_discover`.
+如果 DSH 启用了工具服务，也可以用 `siwc_discover` 检查登录状态和模型列表。
 
-## Cache evidence
+## 缓存实测
 
-The plugin resends the conversation with each request. The cache hit rate is the share of input tokens that can be reused. The plugin calculates it as `cacheReadTokens / (inputTokens + cacheReadTokens)`. Your results will vary.
+插件每次都会重新发送对话内容。缓存命中率表示输入中有多少 token 可以复用，计算方式为 `cacheReadTokens / (inputTokens + cacheReadTokens)`。实际命中率会随对话而变化。
 
-**Starting with GPT-6.2**, top-level `instructions` follow `input`, beyond the cache breakpoints. Auto mode joins leading system messages into the first `developer` message so they are [eligible for prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching/#how-prefix-matching-works). Older models, unrecognized IDs and one-shot calls with nonempty `options.system` keep top-level instructions. Later updates stay in place.
+**GPT-6.2 及之后的模型**在 `input` 之后处理顶层 `instructions`，这些 token 位于缓存断点之外。自动模式会将多轮会话开头的系统提示合并成首条 `developer` 消息，让它参与[前缀缓存](https://developers.openai.com/api/docs/guides/prompt-caching/#how-prefix-matching-works)。旧模型、无法识别的模型和带非空 `options.system` 的单次请求沿用顶层指令。中途更新保留在历史原位。
 
-An upgrade or placement change can cause a cold start for an existing session. To roll back, choose **Top-level instructions** under **System prompt placement**. Run `node scripts/probe-prompt-cache.mjs` from a source checkout to check both paths offline without credentials or network. See the [comparison probe](docs/WIKI.md#instruction-cache-probe). The historical results below do not measure this change.
+升级或切换位置后，已有会话可能首次未命中。需要回退时，在插件设置中将「系统提示位置」改为「顶层指令」。在源码仓库运行 `node scripts/probe-prompt-cache.mjs` 可离线检查两种路径，默认不读账号、不联网。详见[对照探针](docs/WIKI.md#指令缓存探针)。下方历史数据没有测量这项改动的收益。
 
-Two live DSH sessions with [version 2.2.0](CHANGELOG.md) gave the following results.
+[2.2.0 版本](docs/CHANGELOG.md)的两次 DSH 实测结果如下。
 
-| Session | Total input tokens | Cached tokens | Hit rate |
+| 会话 | 输入 token 总数 | 命中缓存 | 命中率 |
 | --- | ---: | ---: | ---: |
-| A | 10,353,568 | No breakdown recorded | 98% |
+| A | 10,353,568 | 未记录 | 98% |
 | B | 17,641,483 | 17,071,616 | 96.8% |
 
-Session B also recorded 491,419 uncached tokens. Adding that figure to the cached count leaves an unexplained gap of 78,448 tokens. The rate above uses the cached count divided by the total.
+会话 B 另有一项记录显示未命中 491,419 个 token。两项相加比总数少 78,448，原因不明。表中命中率按命中数除以总数计算。
 
-In a separate test, turn 1 had no cache hits and turn 2 reached 52.32% (2,176 of 4,159). Switching to Fast on turn 3 and changing models on turn 4 both resulted in 0 cache hits on those turns. The tests haven’t confirmed a speed increase with Fast or compared the same task in the Codex CLI. See the [test results](docs/WIKI.md#results-and-evidence).
+在另一次测试中，第 1 轮没有命中缓存，第 2 轮命中率为 52.32%（2,176 / 4,159）。第 3 轮切换到快速模式、第 4 轮切换模型，切换当轮的命中率均为 0。测试尚未确认快速模式实际提速，也未与 Codex CLI 做同任务对比。详见[测试记录](docs/WIKI.md#结果与证据)。
 
-## Development and documentation
+## 开发与文档
 
 <details>
-<summary>Build and test locally</summary>
+<summary>在本地构建和测试</summary>
 
 ```bash
 git clone https://github.com/DaNiuNai/dsh-chatgpt-siwc.git
@@ -193,10 +191,10 @@ npm run typecheck
 npm test
 ```
 
-The root package contains the DSH plugin, settings page, sign-in and CLI. [siwc-core](packages/siwc-core/README.md) handles model requests, streaming and caching. See [cordis.patch.yml](cordis.patch.yml) for the default setup and [package.json](package.json) for the current version. The [compatibility tests](tests/dsh-compat.test.mjs) use simulated responses and require no ChatGPT sign-in.
+根目录包含 DSH 插件、设置页面、登录和命令行。模型请求、流式回复和缓存处理位于 [siwc-core](docs/SIWC-CORE.md)。默认配置见 [cordis.patch.yml](cordis.patch.yml)，当前版本见 [package.json](package.json)。[兼容性测试](tests/dsh-compat.test.mjs)使用模拟响应，无需登录 ChatGPT。
 
 </details>
 
-[Technical guide](docs/WIKI.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
+[插件使用说明](docs/DETAIL.md) · [技术手册](docs/WIKI.md) · [核心引擎](docs/SIWC-CORE.md) · [更新记录](docs/CHANGELOG.md) · [安全问题](docs/SECURITY.md) · [参与贡献](docs/CONTRIBUTING.md) · [MIT 许可](LICENSE)
 
-This project is independent of OpenAI and DeepSeek. Neither company endorses it. ChatGPT is a trademark of OpenAI, used here to describe what the plugin does.
+本项目与 OpenAI 或 DeepSeek 无隶属关系，也未获其背书。ChatGPT 是 OpenAI 的商标，包名仅用于说明插件用途。

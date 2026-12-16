@@ -1,9 +1,7 @@
 # siwc-core
 
-[English](README.md) | 简体中文
-
-[dsh-chatgpt-siwc](https://github.com/calisweetleaf/dsh-siwc-native) 的可移植
-引擎核心，后者是一个用于 Sign in with ChatGPT 的 DeepSeek Harness 插件。本包
+`siwc-core` 是 [dsh-chatgpt-siwc](../README.md) 的可移植引擎核心，
+源码位于 `packages/siwc-core/src/`。本包
 **不含任何主机导入，也不含任何 `node:*` 导入**，因此同一套引擎可以作为净室
 SIWC 参考实现运行在 Node、浏览器或其他运行时之上。
 
@@ -59,7 +57,6 @@ setHasher({ sha256Hex: input => createHash('sha256').update(input).digest('hex')
 
 ## 边界
 
-一个导入边界测试强制执行这一划分：本包的允许列表为空（不含主机 SDK，不含
-`node:*`）。DSH 集成外壳位于主机包 `dsh-chatgpt-siwc`。
+本包不导入主机 SDK 或 `node:*` 模块。DSH 集成代码位于主机包 `dsh-chatgpt-siwc`。
 
-以 MIT 许可证授权。与 OpenAI 或 DeepSeek 无隶属或背书关系。
+以 [MIT 许可证](../packages/siwc-core/LICENSE)授权。与 OpenAI 或 DeepSeek 无隶属或背书关系。

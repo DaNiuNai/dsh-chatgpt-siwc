@@ -2,6 +2,6 @@
   "meta": {
     "title": "使用 ChatGPT 登录",
     "description": "在 DeepSeek Harness 里使用你的 ChatGPT 套餐。登录后允许插件使用套餐额度，就能选择模型开始对话。",
-    "detail": "docs/DETAIL.zh.md"
+    "detail": "docs/DETAIL.md"
   }
 }

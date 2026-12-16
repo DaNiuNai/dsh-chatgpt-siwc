@@ -59,18 +59,10 @@
     "src",
     "!src/probe.ts",
     "docs",
-    "!docs/wiki",
     "cordis.patch.yml",
     "visual",
     "README.md",
-    "README.zh-CN.md",
-    "CHANGELOG.md",
-    "CHANGELOG.zh-CN.md",
     "LICENSE",
-    "CONTRIBUTING.md",
-    "CONTRIBUTING.zh-CN.md",
-    "SECURITY.md",
-    "SECURITY.zh-CN.md",
     "locale/*.json"
   ],
   "scripts": {
