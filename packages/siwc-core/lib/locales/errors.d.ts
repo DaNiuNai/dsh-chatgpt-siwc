@@ -41,6 +41,10 @@ export declare const errorEn: {
     readonly signInAborted: "Sign-in cancelled.";
     readonly listenerNoPort: "Couldn’t open a local port for sign-in. Try again.";
     readonly tokenRefused: "ChatGPT rejected the request for access ({detail}).";
+    readonly tokenHttpError: "OpenAI rejected the token request (HTTP {status}).";
+    readonly tokenRequestDenied: "OpenAI rejected the token request (HTTP {status}, {code}).";
+    readonly tokenRegionUnsupported: "OpenAI rejected the request because the country or region is unsupported (HTTP {status}, {code}). Check the location of the device running DSH.";
+    readonly tokenGrantInvalid: "The authorization has expired or is invalid. Start sign-in again (HTTP {status}, {code}).";
     readonly tokenNoAccessToken: "ChatGPT didn’t send the access credentials. Sign in again.";
     readonly tokenNoIdToken: "ChatGPT didn’t send the information needed to verify your identity.";
     readonly unknownAccount: "No local account matches app ID {clientId}. Check the ID or sign in again.";

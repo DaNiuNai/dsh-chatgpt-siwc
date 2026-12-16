@@ -45,6 +45,14 @@ export declare class SiwcError extends Error {
      */
     static fromKey(key: ErrorMessageKey, code: string, params?: MessageParams, options?: ErrorOptions): SiwcError;
 }
+/** Only bounded machine codes may cross the CLI, callback, log and account RPC boundaries. */
+export declare function isErrorCode(value: unknown): value is string;
+/** OAuth uses a string error. Some responses instead carry an OpenAI error object.
+ * Never interpolate the raw response, description, or message into a diagnostic. */
+export declare class TokenEndpointError extends SiwcError {
+    readonly status: number;
+    constructor(status: number, body: unknown);
+}
 /**
  * Render a message key in a locale.
  * @param key - the message key.

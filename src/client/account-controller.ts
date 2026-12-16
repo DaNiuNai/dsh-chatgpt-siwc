@@ -1,6 +1,6 @@
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { Context } from '@deepseek-ai/cordis'
-import type { SiwcAccountStatus } from '#siwc-lib/account-types'
+import type { SiwcAccountStatus, SiwcSignOutResult } from '#siwc-lib/account-types'
 import type { SiwcAccountRemote } from './account-remote.ts'
 import { SIWC_ACCOUNT_REMOTE } from './account-remote.ts'
 import { errorEn, matchErrorMessage, type ErrorMessageKey } from '#siwc-lib/locales/errors'
@@ -10,7 +10,17 @@ import { errorEn, matchErrorMessage, type ErrorMessageKey } from '#siwc-lib/loca
  * one of the plugin's own, `messageKey` + `messageParams` let the card render
  * it in the active locale through ctx.locale (see `./locales.ts`).
  */
-export interface AccountState { status?: SiwcAccountStatus; busy: boolean; loading: boolean; message?: string; messageKey?: ErrorMessageKey; messageParams?: Record<string, string>; confirmSignOut: boolean }
+export interface AccountState {
+  status?: SiwcAccountStatus
+  busy: boolean
+  loading: boolean
+  message?: string
+  messageKey?: ErrorMessageKey
+  messageParams?: Record<string, string>
+  confirmSignOut: boolean
+  /** Retain the last sign-out result across status polls until the next login. */
+  signOutRevoked?: boolean
+}
 export interface AccountFace { hooks: { siwcAccount: SnapshotStore<AccountState> }; refresh(): void; refreshCatalog(): void; signIn(): void; completeSignIn(callbackUrl: string): void; cancel(): void; requestSignOut(): void; cancelSignOut(): void; signOut(): void }
 type Namespace = SiwcAccountRemote
 
@@ -88,7 +98,7 @@ export class SiwcAccountController {
     const gen = ++this.generation
     let popup: Window | null = null
     try { popup = window.open('about:blank', '_blank'); if (popup) popup.opener = null } catch { /* show link fallback */ }
-    this.update({ busy: true, message: undefined, messageKey: undefined, messageParams: undefined })
+    this.update({ busy: true, signOutRevoked: undefined, message: undefined, messageKey: undefined, messageParams: undefined })
     try {
       const started = unwrap<{ id: string; authorizationUrl: string }>(await this.remote.startSignIn(this.store.getSnapshot().status?.account?.clientId))
       if (this.disposed || gen !== this.generation) {
@@ -128,9 +138,20 @@ export class SiwcAccountController {
   signOut(): Promise<void> { return this.track(this.disconnect()) }
   private async disconnect(): Promise<void> {
     if (!this.remote || this.disposed) return
-    const gen = ++this.generation; this.update({ busy: true })
-    try { unwrap(await this.remote.signOut()); if (!this.disposed && gen === this.generation) { this.ownedAttempt = undefined; this.update({ status: { signedIn: false }, busy: false, confirmSignOut: false }) } }
-    catch (error) { if (!this.disposed && gen === this.generation) this.update({ busy: false, ...messageOf(error) }) }
+    const gen = ++this.generation
+    const clientId = this.store.getSnapshot().status?.account?.clientId
+    this.update({ busy: true, message: undefined, messageKey: undefined, messageParams: undefined })
+    try {
+      const result = unwrap<SiwcSignOutResult>(await this.remote.signOut())
+      if (this.disposed || gen !== this.generation) return
+      this.ownedAttempt = undefined
+      // Keep the ID for an immediate sign-in without retaining the old identity, scopes or catalog.
+      const status: SiwcAccountStatus = { signedIn: false }
+      if (clientId) status.account = { clientId, scopes: [], planGranted: false }
+      this.update({ status, busy: false, confirmSignOut: false, signOutRevoked: result.revoked })
+    } catch (error) {
+      if (!this.disposed && gen === this.generation) this.update({ busy: false, ...messageOf(error) })
+    }
   }
   inject(): AccountFace { return { hooks: { siwcAccount: this.store }, refresh: () => { void this.refresh() }, refreshCatalog: () => { void this.refreshCatalog() }, signIn: () => { void this.signIn() }, completeSignIn: (callbackUrl: string) => { void this.completeSignIn(callbackUrl) }, cancel: () => { void this.cancel() }, requestSignOut: () => this.requestSignOut(), cancelSignOut: () => this.cancelSignOut(), signOut: () => { void this.signOut() } } }
 dispose(): Promise<void> {

@@ -230,7 +230,7 @@
 .siwc-account button:disabled { opacity: .45; cursor: default; }
 .siwc-account :is(button, a):focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 3px; }
 .siwc-account .siwc-account-error { color: var(--dsw-alias-state-error-primary); }
-.siwc-signout-confirm { margin: 12px 0; padding: 12px; border: .5px solid var(--dsw-alias-state-warn-primary); border-radius: var(--dsw-radius-lg); }
+.siwc-signout-confirm, .siwc-signout-warning { margin: 12px 0; padding: 12px; border: .5px solid var(--dsw-alias-state-warn-primary); border-radius: var(--dsw-radius-lg); }
 .siwc-account-pending {
   display: flex; flex-direction: column; gap: 10px;
   margin: 12px 0; padding: 12px;

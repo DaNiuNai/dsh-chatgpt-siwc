@@ -50,6 +50,8 @@ dsh plugin --profile web add github:DaNiuNai/dsh-chatgpt-siwc
 2. 在浏览器中登录，允许插件使用你的 ChatGPT 套餐。
 3. 回到插件页面。看到 **已授权使用套餐** 后，在 DSH 的模型选择器中选择模型，开始对话。
 
+**显示“已注册，登录未完成”？** 插件已保存应用 ID，但还没完成首次登录。请先查看失败步骤和错误码，解决问题后点击 **继续登录**。命令行可用同一个账户文件再次运行 `dsh-chatgpt-siwc login`。只有要注册另一个应用时才加 `--new`。
+
 **只显示“已登录”？** 插件还需要使用套餐的权限。点击 **重新登录**，在授权页允许使用套餐。你可以在 [ChatGPT 用量设置](https://chatgpt.com/settings/usage)中查看用量，也可以为这个应用单独设置上限。
 
 **找不到模型？** 先确认已授权使用套餐，再点击 **刷新模型列表**。如果暂时连不上 ChatGPT，插件会尝试显示上次保存的列表。列表里标为“默认隐藏”的模型需要在设置中打开 **显示隐藏的聊天模型**。
@@ -69,6 +71,7 @@ dsh plugin --profile web add github:DaNiuNai/dsh-chatgpt-siwc
 | 遇到的问题 | 可以怎么做 |
 | --- | --- |
 | 登录失败 | 查看插件显示的失败步骤和错误码。检查运行 DSH 的设备能否访问 `auth.openai.com` 和 `api.openai.com`。 |
+| `HTTP 403` 和 `unsupported_country_region_territory` | OpenAI 因地区限制拒绝了请求。跨设备登录时，由运行 DSH 的设备交换令牌。请核对该设备所在的[国家或地区是否受支持](https://help.openai.com/zh-hans-cn/articles/7947663-chatgpt-and-openai-api-supported-countries-and-territories)。 |
 | 提示达到用量上限 | 在 [ChatGPT 设置](https://chatgpt.com/settings/usage)中分别检查套餐总额度和此应用的上限。插件记录的本机用量不能用来推算剩余额度。 |
 | 设置没有生效 | 修改后点击 **保存设置**，再离开页面。点击 **重置** 后也需要保存。 |
 | 账户文件已锁定 | 先退出所有 DSH 和 SIWC 进程。确认占用文件的进程已停止后，如果锁文件仍在，只删除对应的 `.lock` 文件再重试。**不要删除或分享账户文件**。 |
@@ -130,7 +133,7 @@ dsh plugin --profile web add github:DaNiuNai/dsh-chatgpt-siwc
 
 插件使用 OpenAI 的 **Sign in with ChatGPT** 登录。模型请求默认直接发往 OpenAI 的公共 Responses API。插件只使用你的账户。它不经过账户池或第三方中转，不读写 `~/.codex/auth.json`，也不访问 Codex 后端。
 
-登录凭证保存在运行 DSH 的设备上。点击 **退出登录** 后，插件会尝试让 OpenAI 结束本次会话，并清除本机登录凭证。应用注册信息会保留，方便下次登录。你也可以在 ChatGPT 设置中断开此应用。
+登录凭证保存在运行 DSH 的设备上。点击 **退出登录** 后，插件会请求 OpenAI 结束本次会话，清除本机凭证，并提示是否收到撤销确认。若只确认了本机退出，请在 ChatGPT 设置中检查登录连接。应用 ID 会保留，立即重新登录也会复用它。
 
 <details>
 <summary>登录验证和本地存储细节</summary>
@@ -153,7 +156,7 @@ dsh plugin --profile web add github:DaNiuNai/dsh-chatgpt-siwc
 | `dsh-chatgpt-siwc status` | 查看当前账户和套餐权限。 |
 | `dsh-chatgpt-siwc models` | 更新并列出模型和推理强度。 |
 | `dsh-chatgpt-siwc discover` | 查看插件、登录状态和模型。加 `--refresh` 更新模型，加 `--json` 输出 JSON。 |
-| `dsh-chatgpt-siwc doctor` | 检查实际加载的版本、安装位置、账户文件、锁和登录端口。 |
+| `dsh-chatgpt-siwc doctor` | 检查版本、路径、各条注册、锁和登录端口。`registrationOnly: true` 表示已保存应用 ID，首次登录尚未完成。 |
 | `dsh-chatgpt-siwc logout` | 退出登录。加 `--purge` 会同时删除该账户的本地记录。 |
 | `dsh-chatgpt-siwc help` | 查看完整参数。 |
 

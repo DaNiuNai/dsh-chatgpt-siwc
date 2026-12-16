@@ -14,6 +14,7 @@ import { createServer } from 'node:net'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CALLBACK_PATH, PREFERRED_CALLBACK_PORT } from '#siwc-lib/constants'
+import { isRegistrationOnly } from '#siwc-lib/account-types'
 import { AccountsStore, isSignedIn, planGranted } from './store.ts'
 import type { SiwcAccountsStore } from './store.ts'
 
@@ -64,6 +65,7 @@ export async function doctorReport(store: SiwcAccountsStore = new AccountsStore(
       : accounts.map(account => ({
           clientId: account.client_id,
           active: active?.client_id === account.client_id,
+          registrationOnly: isRegistrationOnly(account),
           identityVerified: account.subject !== '',
           signedIn: isSignedIn(account),
           planGranted: planGranted(account),

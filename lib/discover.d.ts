@@ -40,6 +40,7 @@ export interface SiwcDiscoveryReport {
     };
     auth: {
         signedIn: boolean;
+        registrationOnly: boolean;
         planGranted: boolean;
         hostIdPresent: boolean;
         storePath: string;

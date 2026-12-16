@@ -16,8 +16,8 @@
  *
  * @module siwc-core/core/account/session
  */
-import { SiwcError } from "../../errors.js";
-import { toSafeCatalogModel } from "../../account-types.js";
+import { isErrorCode, SiwcError, TokenEndpointError } from "../../errors.js";
+import { isRegistrationOnly, toSafeCatalogModel } from "../../account-types.js";
 export class SiwcAccountSession {
     host;
     attempt;
@@ -32,7 +32,8 @@ export class SiwcAccountSession {
             signedIn: this.host.isSignedIn(account),
             ...(account ? { account: {
                     ...(account.email ? { email: account.email } : {}), ...(account.name ? { name: account.name } : {}),
-                    clientId: account.client_id, scopes: [...account.scopes], planGranted: planReady,
+                    clientId: account.client_id, registrationOnly: isRegistrationOnly(account),
+                    scopes: [...account.scopes], planGranted: planReady,
                     ...(account.expires_at === undefined ? {} : { accessTokenExpiresAt: new Date(account.expires_at).toISOString() }),
                     ...(account.usage === undefined ? {} : { usage: { ...account.usage } }),
                     ...(planReady && Array.isArray(account.models) ? { catalog: account.models.map(toSafeCatalogModel) } : {}),
@@ -68,8 +69,16 @@ export class SiwcAccountSession {
                 attempt.stage = stage;
                 this.host.log('info', `sign-in ${attempt.id.slice(0, 8)}: ${stage}`);
             } };
-        const running = this.host.auth.login({ store: this.host.store(), agentNameHint: this.host.agentNameHint(), clientId,
-            openBrowser: false, reporter, signal: attempt.controller.signal }).then(() => {
+        const run = async () => {
+            // The panel may still be loading, or may just have signed out. Resolve a
+            // missing selection from this store before starting a new registration.
+            const store = this.host.store();
+            const selected = clientId ?? (await store.active())?.client_id;
+            attempt.controller.signal.throwIfAborted();
+            return this.host.auth.login({ store, agentNameHint: this.host.agentNameHint(), clientId: selected,
+                openBrowser: false, reporter, signal: attempt.controller.signal });
+        };
+        const running = run().then(() => {
             attempt.phase = 'succeeded';
             attempt.authorizationUrl = undefined;
             this.host.emit();
@@ -78,9 +87,7 @@ export class SiwcAccountSession {
             attempt.authorizationUrl = undefined;
             attempt.error = safeError(error);
             attempt.code = errorCode(error);
-            // Token-free: SiwcError messages never carry credentials. This is the
-            // line an operator reads when the browser tab is gone.
-            this.host.log('warn', `sign-in ${attempt.id.slice(0, 8)} ${attempt.phase} at ${attempt.stage ?? 'start'}: ${attempt.code} ${error instanceof Error ? error.message : String(error)}`);
+            this.host.log('warn', `sign-in ${attempt.id.slice(0, 8)} ${attempt.phase} at ${attempt.stage ?? 'start'}: ${attempt.code} ${attempt.error}`);
             if (!hasUrl)
                 rejectUrl(error instanceof Error ? error : new Error('ChatGPT sign-in could not start'));
         }).finally(() => { attempt.finished = true; });
@@ -110,6 +117,7 @@ export class SiwcAccountSession {
                 await this.attempt.running;
             }
             const result = await this.host.auth.logout(this.host.store());
+            this.attempt = undefined;
             this.host.emit();
             return result;
         }
@@ -147,11 +155,13 @@ function authorizeUrlFromLine(line) {
     }
 }
 function errorCode(error) {
-    return error instanceof SiwcError && /^[A-Za-z0-9_]+$/u.test(error.code) ? error.code : 'AUTHORIZATION_FAILED';
+    return error instanceof SiwcError && isErrorCode(error.code) ? error.code : 'AUTHORIZATION_FAILED';
 }
 function safeError(error) {
+    if (error instanceof TokenEndpointError)
+        return error.message;
     if (error instanceof SiwcError) {
-        const code = /^[A-Za-z0-9_]+$/u.test(error.code) ? error.code : 'AUTHORIZATION_FAILED';
+        const code = errorCode(error);
         return `${code}: ChatGPT sign-in could not be completed. Try again.`;
     }
     return 'ChatGPT sign-in could not be completed on this host. Try again.';

@@ -69,6 +69,31 @@ export class SiwcError extends Error {
   }
 }
 
+/** Only bounded machine codes may cross the CLI, callback, log and account RPC boundaries. */
+export function isErrorCode(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z][A-Za-z0-9_.-]{0,79}$/u.test(value)
+    && !/^(?:sk-|eyJ|oaiapp_|Bearer)/iu.test(value)
+}
+
+function errorField(value: unknown, field: string): unknown {
+  return value && typeof value === 'object' ? (value as Record<string, unknown>)[field] : undefined
+}
+
+/** OAuth uses a string error. Some responses instead carry an OpenAI error object.
+ * Never interpolate the raw response, description, or message into a diagnostic. */
+export class TokenEndpointError extends SiwcError {
+  constructor(readonly status: number, body: unknown) {
+    const error = errorField(body, 'error')
+    const code = [error, errorField(error, 'code'), errorField(body, 'code'), errorField(error, 'type')].find(isErrorCode)
+    const key = code === undefined ? 'tokenHttpError'
+      : code === 'unsupported_country_region_territory' ? 'tokenRegionUnsupported'
+      : code === 'invalid_grant' ? 'tokenGrantInvalid'
+      : 'tokenRequestDenied'
+    const params: MessageParams = code === undefined ? { status } : { status, code }
+    super(errorText(key, 'en', params), code ?? `HTTP_${status}`, { key, params })
+  }
+}
+
 /**
  * Render a message key in a locale.
  * @param key - the message key.

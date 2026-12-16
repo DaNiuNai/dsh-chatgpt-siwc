@@ -1,3 +1,7 @@
+/** A first registration has no verified subject yet. Signing out retains the subject. */
+export function isRegistrationOnly(account) {
+    return account?.subject === '';
+}
 /** Strictly allowlisted projection from `CatalogModel` to `SafeCatalogModel` (never leaks `raw`). */
 export function toSafeCatalogModel(model) {
     const fastAvailable = Boolean(model.serviceTiers?.some(t => t.id === 'priority')

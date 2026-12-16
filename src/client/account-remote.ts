@@ -37,6 +37,7 @@ const identity = () => z.object({
   email: z.string().optional(),
   name: z.string().optional(),
   clientId: z.string(),
+  registrationOnly: z.boolean().optional(),
   scopes: z.array(z.string()),
   planGranted: z.boolean(),
   accessTokenExpiresAt: z.string().optional(),

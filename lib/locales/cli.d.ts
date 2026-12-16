@@ -11,11 +11,12 @@ export declare const cliEn: {
     readonly loginPlanNotGranted: "Check this app’s access and usage limit in ChatGPT settings.";
     readonly firstSignIn: "ChatGPT registered this app on this device.";
     readonly notSignedIn: "Run dsh-chatgpt-siwc login to sign in.";
+    readonly registrationOnly: "App registered. Sign-in is incomplete. Run login again with the same account file and omit --new to reuse this registration.";
     readonly statusPlanGranted: "Plan access granted.";
     readonly statusPlanNotGranted: "Sign in again and allow this app to use your ChatGPT plan.";
     readonly signedOutRevoked: "Signed out. OpenAI ended this session.";
     readonly signedOutRevokedEmail: "Signed out of {email}. OpenAI ended this session.";
-    readonly signedOutLocal: "Signed out on this device. OpenAI hasn’t confirmed sign-out. You can disconnect the app in ChatGPT settings.";
+    readonly signedOutLocal: "Signed out on this device. OpenAI hasn’t confirmed that the session ended. Check the connection in ChatGPT settings.";
     readonly usage: "dsh-chatgpt-siwc <command> [options]";
     readonly usageLogin: "  login     [--name <app name>] [--client-id <oaiapp_…>] [--new] [--no-browser] [--store <path>]\n            Sign in and allow access to your ChatGPT plan.";
     readonly usageDoctor: "  doctor    [--store <path>]  Check the installation, account file and sign-in port. Prints JSON without tokens.";

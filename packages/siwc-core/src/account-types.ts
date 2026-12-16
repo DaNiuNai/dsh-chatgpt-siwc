@@ -1,4 +1,9 @@
-import type { CatalogModel } from './store-types.ts'
+import type { AccountRecord, CatalogModel } from './store-types.ts'
+
+/** A first registration has no verified subject yet. Signing out retains the subject. */
+export function isRegistrationOnly(account: AccountRecord | undefined): boolean {
+  return account?.subject === ''
+}
 
 /** One account's locally accumulated, provider-reported spend (never a plan limit). */
 export interface UsageTotals {
@@ -34,6 +39,7 @@ export interface SiwcAccountStatus {
     email?: string
     name?: string
     clientId: string
+    registrationOnly?: boolean
     scopes: string[]
     planGranted: boolean
     accessTokenExpiresAt?: string

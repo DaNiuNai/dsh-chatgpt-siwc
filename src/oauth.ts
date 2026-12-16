@@ -50,7 +50,7 @@ import {
   RESOURCE,
   RESPONSES_EFFORTS,
 } from '#siwc-lib/constants'
-import { SiwcError, describeSubscriptionError, requiresReauthentication } from '#siwc-lib/errors'
+import { SiwcError, TokenEndpointError, describeSubscriptionError, requiresReauthentication } from '#siwc-lib/errors'
 import { verifyIdToken } from './jwt.ts'
 import { errorPage, pageLocale, successPage, waitingPage } from './pages.ts'
 import { formatMessage, type Locale } from '#siwc-lib/i18n'
@@ -297,13 +297,9 @@ async function postTokenForm(
   const text = await response.text()
   let parsed: unknown
   try { parsed = JSON.parse(text) } catch { parsed = undefined }
-  if (!response.ok) {
-    const detail = (parsed as { error_description?: string; error?: string } | undefined)
-    const message = detail?.error_description ?? detail?.error ?? `HTTP ${response.status}`
-    throw new SiwcError(`token endpoint refused the request: ${message}`, detail?.error ?? `HTTP_${response.status}`)
-  }
-  const tokens = parsed as TokenResponse
-  if (typeof tokens.access_token !== 'string' || tokens.access_token.length === 0) {
+  if (!response.ok) throw new TokenEndpointError(response.status, parsed)
+  const tokens = parsed as TokenResponse | null | undefined
+  if (typeof tokens?.access_token !== 'string' || tokens.access_token.length === 0) {
     throw new SiwcError('token endpoint returned no access token', 'TOKEN_EXCHANGE_FAILED')
   }
   return tokens
@@ -392,7 +388,7 @@ export async function login(options: LoginOptions): Promise<LoginResult> {
         resource: RESOURCE,
       }, fetchFn)
 
-      if (tokens.id_token === undefined) {
+      if (typeof tokens.id_token !== 'string' || !tokens.id_token) {
         throw new SiwcError('token response carried no ID token; identity cannot be validated', 'TOKEN_EXCHANGE_FAILED')
       }
       mark('verify')
@@ -850,7 +846,7 @@ export async function logout(
             }).toString(),
           })
           // An empty 200 is success, including for an already-invalid token.
-          if (response.ok) revoked = true
+          if (response.status === 200) revoked = true
           else if (response.status < 500) break
         } catch {
           // network failure: retry with backoff below

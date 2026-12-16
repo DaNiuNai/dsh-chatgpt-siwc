@@ -24,7 +24,8 @@
 
 import { filterVisibleCatalogModels, mergeCatalogModels } from '#siwc-lib/catalog'
 import { DEFAULT_AGENT_NAME_HINT } from '#siwc-lib/constants'
-import { localizeError, SiwcError } from '#siwc-lib/errors'
+import { isRegistrationOnly } from '#siwc-lib/account-types'
+import { localizeError, SiwcError, TokenEndpointError } from '#siwc-lib/errors'
 import type { Locale } from '#siwc-lib/i18n'
 import { cliText, localizeReporterLine, resolveCliLanguage, usageLines } from './locales/cli.ts'
 import { ensureAccessToken, fetchModels, login, logout, modelCatalogEndpoint } from './oauth.ts'
@@ -63,11 +64,12 @@ async function main(argv: string[]): Promise<void> {
     case 'login': {
       // Reuse the registration this host already holds (the official devkit
       // does the same); only --new or an empty store registers another app.
-      const reuse = rest.includes('--new') ? undefined : (await store.active().catch(() => undefined))?.client_id
+      const clientId = flagValue(rest, '--client-id')
+        ?? (rest.includes('--new') ? undefined : (await store.active())?.client_id)
       const result = await login({
         store,
         agentNameHint: flagValue(rest, '--name') ?? DEFAULT_AGENT_NAME_HINT,
-        clientId: flagValue(rest, '--client-id') ?? reuse,
+        clientId,
         openBrowser: !rest.includes('--no-browser'),
         reporter,
       })
@@ -81,7 +83,7 @@ async function main(argv: string[]): Promise<void> {
     case 'status': {
       const active = await store.active()
       if (!isSignedIn(active)) {
-        console.log(cliText('notSignedIn', locale))
+        console.log(cliText(isRegistrationOnly(active) ? 'registrationOnly' : 'notSignedIn', locale))
         break
       }
       console.log(JSON.stringify(publicView(active), null, 2))
@@ -144,7 +146,9 @@ async function main(argv: string[]): Promise<void> {
 }
 
 main(language.args).catch((err: unknown) => {
-  if (err instanceof SiwcError) {
+  if (err instanceof TokenEndpointError) {
+    console.error(localizeError(err, locale))
+  } else if (err instanceof SiwcError) {
     console.error(`${err.code}: ${localizeError(err, locale)}`)
   } else {
     console.error(localizeError(err instanceof Error ? err : String(err), locale))

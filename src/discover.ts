@@ -11,6 +11,7 @@
  */
 
 import { filterVisibleCatalogModels, mergeCatalogModels } from '#siwc-lib/catalog'
+import { isRegistrationOnly } from '#siwc-lib/account-types'
 import { DEFAULT_AGENT_NAME_HINT, PREFERRED_CALLBACK_PORT } from '#siwc-lib/constants'
 import { SiwcError, localizeMessage } from '#siwc-lib/errors'
 import type { Locale } from '#siwc-lib/i18n'
@@ -53,6 +54,7 @@ export interface SiwcDiscoveryReport {
   }
   auth: {
     signedIn: boolean
+    registrationOnly: boolean
     planGranted: boolean
     hostIdPresent: boolean
     storePath: string
@@ -227,6 +229,7 @@ export const SIWC_DISCOVERY_OUTPUT_SCHEMA: SiwcJsonSchemaNode = {
       type: 'object',
       properties: {
         signedIn: { type: 'boolean' },
+        registrationOnly: { type: 'boolean' },
         planGranted: { type: 'boolean' },
         hostIdPresent: { type: 'boolean' },
         storePath: { type: 'string' },
@@ -235,7 +238,7 @@ export const SIWC_DISCOVERY_OUTPUT_SCHEMA: SiwcJsonSchemaNode = {
         scopes: { type: 'array', items: { type: 'string' } },
         savedAt: nullableStringSchema(),
       },
-      required: ['signedIn', 'planGranted', 'hostIdPresent', 'storePath', 'accountsCount', 'activeClientId', 'scopes', 'savedAt'],
+      required: ['signedIn', 'registrationOnly', 'planGranted', 'hostIdPresent', 'storePath', 'accountsCount', 'activeClientId', 'scopes', 'savedAt'],
       additionalProperties: false,
     },
     models: {
@@ -385,6 +388,7 @@ function buildSummary(input: {
   provider: string
   action: SiwcDiscoveryAction
   signedIn: boolean
+  registrationOnly: boolean
   planGranted: boolean
   accountsCount: number
   modelSource: 'live' | 'cache' | 'none'
@@ -395,12 +399,12 @@ function buildSummary(input: {
   notesZh: string[]
 }): { en: string; zh: string } {
   const authEn = !input.signedIn
-    ? 'Signed out'
+    ? (input.registrationOnly ? 'App registered, sign-in incomplete' : 'Signed out')
     : input.planGranted
       ? 'Signed in with plan access'
       : 'Signed in without plan access'
   const authZh = !input.signedIn
-    ? '未登录'
+    ? (input.registrationOnly ? '应用已注册，登录未完成' : '未登录')
     : input.planGranted
       ? '已登录，已授权使用套餐'
       : '已登录，尚未授权使用套餐'
@@ -473,6 +477,7 @@ export async function discoverSiwc(options: SiwcDiscoveryOptions = {}): Promise<
   }
 
   const signedIn = isSignedIn(active)
+  const registrationOnly = isRegistrationOnly(active)
   const hasPlan = planGranted(active)
   const expectedEndpoint = modelCatalogEndpoint(apiBaseUrl)
   const cachedModels: CatalogModel[] = (
@@ -558,6 +563,7 @@ export async function discoverSiwc(options: SiwcDiscoveryOptions = {}): Promise<
     },
     auth: {
       signedIn,
+      registrationOnly,
       planGranted: hasPlan,
       hostIdPresent: doctor['hostId'] === 'present',
       storePath: store.path,
@@ -601,6 +607,7 @@ export async function discoverSiwc(options: SiwcDiscoveryOptions = {}): Promise<
       provider,
       action,
       signedIn,
+      registrationOnly,
       planGranted: hasPlan,
       accountsCount: accounts.length,
       modelSource,

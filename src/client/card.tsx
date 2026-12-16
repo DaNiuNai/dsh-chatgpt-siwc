@@ -86,9 +86,18 @@ export function SiwcAccountPanel({ t, state, face }: { t: T; state: import('./ac
   }
 
   const failure = status?.attempt?.phase === 'failed' ? matchErrorMessage(status.attempt.error ?? '') : undefined
+  const registrationOnly = !status?.signedIn && status?.account?.registrationOnly
+  const badge = status?.signedIn ? t('connected') : registrationOnly ? t('registrationOnly') : t('disconnected')
+  const signInLabel = status?.signedIn ? t('reauthorize') : registrationOnly ? t('resumeSignIn') : t('signIn')
   return <section className="siwc-account" aria-label={t('accountTitle')}>
-    <header><div><h3>{t('accountTitle')}</h3><p>{t('accountDescription')}</p></div><span className={status?.signedIn ? 'siwc-account-badge is-connected' : 'siwc-account-badge'}>{status?.signedIn ? t('connected') : t('disconnected')}</span></header>
+    <header><div><h3>{t('accountTitle')}</h3><p>{t('accountDescription')}</p></div><span className={status?.signedIn ? 'siwc-account-badge is-connected' : 'siwc-account-badge'}>{badge}</span></header>
     {state.loading ? <p role="status">{t('loading')}</p> : null}
+    {registrationOnly && !pending ? <p role="status">{t('registrationHint')}</p> : null}
+    {!status?.signedIn && !pending && state.signOutRevoked !== undefined
+      ? state.signOutRevoked
+        ? <p role="status">{t('signOutRevoked')}</p>
+        : <p role="alert" className="siwc-signout-warning">{t('signOutUnconfirmed')}</p>
+      : null}
     {status?.signedIn ? <div className="siwc-account-identity"><strong>{status.account?.name || status.account?.email || t('connected')}</strong>{status.account?.email && status.account.name ? <span>{status.account.email}</span> : null}<span>{status.account?.planGranted ? t('planReady') : t('planMissing')}</span></div> : null}
 
     {status?.signedIn && status.account?.usage ? (() => {
@@ -195,10 +204,15 @@ export function SiwcAccountPanel({ t, state, face }: { t: T; state: import('./ac
       </div>
     ) : null}
     {status?.attempt?.phase === 'failed' && !state.message && !state.messageKey ? <p role="alert" className="siwc-account-error">{failure ? t(errorLocaleKey(failure.key), failure.params) : t('signInFailed')}</p> : null}
-    {status?.attempt?.phase === 'failed' && status.attempt.stage ? <p className="siwc-account-stage">{t('failedAt', { stage: t(stageKey(status.attempt.stage)) })}{status.attempt.code && failure?.key !== 'signInFailedCode' ? ` · ${status.attempt.code}` : ''}</p> : null}
+    {status?.attempt?.phase === 'failed' && status.attempt.stage ? <p className="siwc-account-stage">{t('failedAt', { stage: t(stageKey(status.attempt.stage)) })}{status.attempt.code && !failure?.params.code && failure?.key !== 'tokenHttpError' ? ` · ${status.attempt.code}` : ''}</p> : null}
     {state.message || state.messageKey ? <p role="alert" className="siwc-account-error">{accountErrorText(t, state)}</p> : null}
     {state.confirmSignOut ? <div className="siwc-signout-confirm"><strong>{t('signOutConfirmTitle')}</strong><p>{t('signOutConfirmBody')}</p><button onClick={face.cancelSignOut}>{t('keepConnected')}</button><button onClick={face.signOut} disabled={state.busy}>{t('signOut')}</button></div> : null}
-    <footer>{status?.account?.accessTokenExpiresAt ? <span>{t('tokenRefreshes')} <time dateTime={status.account.accessTokenExpiresAt}>{new Date(status.account.accessTokenExpiresAt).toLocaleString()}</time></span> : null}<button type="button" onClick={face.refresh} disabled={state.loading || state.busy}>{t('refresh')}</button>{!pending && (!status?.signedIn || status.account) ? <button type="button" onClick={face.signIn} disabled={state.busy}>{state.busy ? t('working') : status?.signedIn ? t('reauthorize') : t('signIn')}</button> : null}{status?.signedIn && !state.confirmSignOut && !pending ? <button type="button" onClick={face.requestSignOut} disabled={state.busy}>{t('signOut')}</button> : null}</footer>
+    <footer>
+      {status?.account?.accessTokenExpiresAt ? <span>{t('tokenRefreshes')} <time dateTime={status.account.accessTokenExpiresAt}>{new Date(status.account.accessTokenExpiresAt).toLocaleString()}</time></span> : null}
+      <button type="button" onClick={face.refresh} disabled={state.loading || state.busy}>{t('refresh')}</button>
+      {!pending && (!status?.signedIn || status.account) ? <button type="button" onClick={face.signIn} disabled={state.loading || state.busy}>{state.busy ? t('working') : signInLabel}</button> : null}
+      {status?.signedIn && !state.confirmSignOut && !pending ? <button type="button" onClick={face.requestSignOut} disabled={state.busy}>{t('signOut')}</button> : null}
+    </footer>
   </section>
 }
 
