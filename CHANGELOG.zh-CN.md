@@ -6,6 +6,12 @@
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)；版本遵循
 [语义化版本](https://semver.org/spec/v2.0.0.html)。
 
+## 2.3.1-local.2 — 2026-12-16
+
+- 适配 DSH `0.3.0-rc.2` 的图片请求接口，分别提供硬性大小上限和目标大小，保留 DSH 0.2 使用的 `maxBytes`。每张图片仍以 20 MiB 为上限。
+- 使用 DSH 的 `LlmError.fromFailure` 传递错误码、请求 ID 和重试等待时间。旧版宿主缺少该方法时使用原有构造函数。
+- 补齐 TypeScript 配置和客户端打包脚本，增加图片、流式响应及错误处理的回归测试。
+
 ## 2.3.0 — 2026-12-03
 
 ### 新增

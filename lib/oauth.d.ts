@@ -51,13 +51,26 @@ export declare function buildAuthorizeUrl(input: {
 }): string;
 /**
  * Validate a callback URL pasted from the browser against the attempt that
- * produced the authorization URL, returning the verified loopback URL for the
- * host to deliver. Throws `MANUAL_CALLBACK_INVALID` for any mismatch.
+ * produced the authorization URL. Only the exact loopback listener chosen for
+ * this attempt is accepted, and only a callback carrying this attempt's state
+ * plus an authorization result is returned.
+ *
+ * The host relays the returned URL to its own loopback listener, so a browser
+ * on another machine (or one that cannot reach the local callback) can finish
+ * the same OAuth exchange by pasting its address bar here.
+ * @param authorizationUrl - the attempt's public authorization URL (no id_token_hint).
+ * @param callbackUrl - the full URL from the browser address bar after sign-in.
+ * @returns the validated loopback callback URL for the host to deliver.
+ * @throws {SiwcError} `MANUAL_CALLBACK_INVALID` when the URL is malformed or belongs to another attempt.
  */
 export declare function manualCallbackUrl(authorizationUrl: string, callbackUrl: string): URL;
 /**
  * Deliver an already-validated callback URL to this host's loopback listener
- * with a direct loopback HTTP GET, bypassing any process-wide proxy transport.
+ * with a direct loopback HTTP GET. The process-wide fetch transport is not used
+ * on purpose: a deployment may route fetch through an outbound proxy, while an
+ * authorization code must never leave the loopback interface. Resolves after
+ * the listener closes its held callback response (the exchange and account save
+ * have settled), and rejects on a transport error or timeout.
  */
 export declare function deliverLoopbackCallback(target: URL, timeoutMs?: number): Promise<void>;
 /**

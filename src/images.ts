@@ -48,7 +48,7 @@ export const MAX_REQUEST_IMAGE_BASE64_BYTES = 64 * 1024 * 1024
 /** Image occurrences one request may carry (OpenAI documents up to 1,500). */
 export const MAX_REQUEST_IMAGES = 1500
 
-/** Structural subset of DSH's `ImageAttachmentRef` (dsh-attachment 0.2.2-rc.1). */
+/** Structural subset of DSH's `ImageAttachmentRef`. */
 export interface SiwcImageRef {
   attachmentId: string
   mediaType: string
@@ -58,8 +58,15 @@ export interface SiwcImageRef {
   name?: string
 }
 
-/** Structural subset of DSH's `ImageRequestTarget`. */
-export interface SiwcImageTarget { width: number; height: number; maxBytes: number }
+/** DSH 0.3 separates the hard limit from the preferred encoding size. */
+export interface SiwcImageTarget {
+  width: number
+  height: number
+  maxImageBytes: number
+  imageTargetBytes: number
+  /** DSH 0.2 reads only this byte target. */
+  maxBytes: number
+}
 
 /** Structural subset of DSH's `AttachmentStore` read surface. Either method suffices. */
 export interface SiwcImageReader {
@@ -111,7 +118,14 @@ export function sniffImageMediaType(data: Uint8Array): SupportedImageMediaType |
 
 /** The request target this route asks the store for: source dimensions, bytes capped. */
 export function siwcImageRequestTarget(ref: Pick<SiwcImageRef, 'width' | 'height' | 'bytes'>): SiwcImageTarget {
-  return { width: ref.width, height: ref.height, maxBytes: Math.min(ref.bytes, MAX_IMAGE_BYTES) }
+  const imageTargetBytes = Math.min(ref.bytes, MAX_IMAGE_BYTES)
+  return {
+    width: ref.width,
+    height: ref.height,
+    maxImageBytes: MAX_IMAGE_BYTES,
+    imageTargetBytes,
+    maxBytes: imageTargetBytes,
+  }
 }
 
 /** Refuse a reference whose declared shape this route cannot carry, before any read. */

@@ -51,7 +51,8 @@ import { ensureAccessToken, fetchModels, modelCatalogEndpoint } from './oauth.ts
 import { replayKey, SERIALIZABLE_INPUT_MODALITIES, serializeRequest } from './serialize.ts'
 import type { SerializeImages } from './serialize.ts'
 import { assertImageRef, ImageInputError, MAX_REQUEST_IMAGE_BASE64_BYTES, MAX_REQUEST_IMAGES, prepareImageVersions, siwcImageRequestTarget } from './images.ts'
-import type { SiwcImageReader, SiwcImageRef } from './images.ts'
+import type { SiwcImageReader, SiwcImageRef, SiwcImageTarget } from './images.ts'
+import { fromLlmFailure } from './llm-error.ts'
 import { SiwcClient } from '#siwc-lib/core/engine/client'
 import type { SiwcAdmissionFailure } from '#siwc-lib/core/engine/client'
 import { ResponsesTranslator } from '#siwc-lib/core/stream/translator'
@@ -266,7 +267,9 @@ function streamErrorToLlm(err: SiwcError): LlmError {
  * already ran the load-bearing branch order with the real host predicates; this
  * attaches the same facts with NO cause, exactly as the pre-extraction admissionError. */
 function admissionFailureToLlm(failure: SiwcAdmissionFailure): LlmError {
-  return new LlmError(failure.message, failure.code, {
+  return fromLlmFailure({
+    message: failure.message,
+    code: failure.code,
     ...(failure.status !== undefined ? { status: failure.status } : {}),
     ...(failure.requestId !== undefined ? { requestId: ProviderRequestId(failure.requestId) } : {}),
     ...(failure.retryAfterMs !== undefined ? { providerRetryAfterMs: failure.retryAfterMs } : {}),
@@ -492,7 +495,7 @@ export class ChatGptSiwcAdapter extends LlmAdapter {
    * (the store walks its quality ladder to fit). The token meter reads the
    * same target, so estimate and wire agree.
    */
-  override imageRequestTarget(_provider: string, _model: string, image: SiwcImageRef): { width: number; height: number; maxBytes: number } {
+  override imageRequestTarget(_provider: string, _model: string, image: SiwcImageRef): SiwcImageTarget {
     return siwcImageRequestTarget(image)
   }
 

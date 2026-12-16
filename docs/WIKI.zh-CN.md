@@ -2,7 +2,7 @@
 wiki:
   lang: zh-CN
   translation_of: WIKI.md
-  source_sha256: 32f921fec2b614be91a52a9c90c24d1d7187ba3f5c6215dd14099f7ceb638daf   # full-bytes sha256 of WIKI.md at translation time; mismatch = stale
+  source_sha256: f237fdb423df8371baee93c4acdb10ef3e3f293cb88e88eeb2be45d22b9c9c32   # full-bytes sha256 of WIKI.md at translation time; mismatch = stale
   source_commit: e1b88ea
   publish_as: Home-zh-CN.md
   release_note: 2.1.0 已发布（tag v2.1.0，npm latest）。2.2.0 新增 serviceTier、contextBudget、modelOverrides 钳位、includeHiddenModels、共享 mergeCatalogModels、设置卡片目录与遥测面板、被动用量窗口响应头采集，以及实时 DSH 会话与 priority/切换探针实测数据。
@@ -21,7 +21,7 @@ If source_sha256 no longer matches WIKI.md, put the stale banner at the top unti
 | | |
 | --- | --- |
 | 状态 | 2.2.0 已准备发布（2026-12-02），构建于已发布的 2.1.0（`v2.1.0`）之上；见“状态与路线图” |
-| 语言 / 运行时 | TypeScript，Node `^22.19.0 \|\| >=24.0.0`，DSH 宿主 `>=0.2.2-rc.1 <0.3.0`（`package.json`） |
+| 语言 / 运行时 | TypeScript，Node `^22.19.0 \|\| >=24.0.0`，DSH 宿主 `^0.2.2-rc.1 \|\| ^0.3.0-rc.2`（`package.json`） |
 | 许可 | MIT |
 | 最新发布 | [v2.1.0](https://github.com/calisweetleaf/dsh-siwc-native/releases/tag/v2.1.0)；2.2.0 是已准备的后续版本 |
 | npm | [dsh-chatgpt-siwc](https://www.npmjs.com/package/dsh-chatgpt-siwc)——`latest` 为 `2.1.0`（捆绑 `siwc-core`）；`2.2.0` 已准备 |
@@ -204,37 +204,36 @@ dsh-chatgpt-siwc status --lang zh
 
 ## 安装
 
-**前置条件：**Node `^22.19.0 || >=24.0.0`，DeepSeek Harness `>=0.2.2-rc.1 <0.3.0`。运行插件的机器必须能通过 HTTPS 访问 `auth.openai.com`（发现、token、JWKS）和 `api.openai.com`（模型、Responses）；登录用的浏览器必须和 DSH 在同一台机器上（本地回环回调在 `127.0.0.1` 上）。
+**从 GitHub 安装**
 
-**从网页客户端安装：**插件 → 按包名、Git URL、tarball 或本地路径安装 → DSH 要求时重启 → 打开插件卡片 → **使用 ChatGPT 登录**。
+在 DSH 中打开「插件」→「添加插件」，粘贴下面这行，点击「安装」。
 
-**从终端安装**（profile 必须放在 pnpm 参数之前）：
-
-```bash
-dsh plugin --profile web add dsh-chatgpt-siwc              # npm（2.1.0 已发布；2.2.0 已准备）
-dsh plugin --profile web add ./dsh-chatgpt-siwc-2.2.0.tgz  # 打包好的 tarball（捆绑 siwc-core）
-dsh plugin --profile web why dsh-chatgpt-siwc              # 检查链接状态与解析版本
-dsh web --dump-config                                      # 确认 siwc-dsh-core 路由配置
+```text
+github:DaNiuNai/dsh-chatgpt-siwc
 ```
 
-安装打包好的 tarball 或 npm 包，不要装源码目录：已发布的 `lib/` 在宿主上不需要构建步骤。确保 `PATH` 上可解析到 `pnpm`（若 `dsh plugin` 报 `spawn pnpm ENOENT`，可运行 `corepack enable pnpm`）。`siwc-core` 是私有 workspace 包，**不在** npm 上，所以它通过 `bundleDependencies`（`node_modules/siwc-core`）随 tarball 一起发布；看不到它的安装会在导入时失败。Node 模块路径上别处的旧副本（比如某个祖先 `node_modules` 里的旧软链接）可能会遮住已安装的版本；插件在启动时记录 `dsh-chatgpt-siwc <version> loaded from <path>`，`dsh-chatgpt-siwc doctor` 与 `discover` 也会打印同样的信息，所以每次安装后都要检查。
+启用插件，按提示重启 DSH。打开插件卡片，点击「使用 ChatGPT 登录」并授权套餐访问。
 
-开发安装：
+已在 DSH `0.3.0-rc.2` 和 `0.2.2-rc.5` 上验证。运行 DSH `0.3.0-rc.2` 需要 Node.js `^24.22.3 || >=26.13.1`。只输入 `dsh-chatgpt-siwc` 会安装 npm 上的[上游版本](https://www.npmjs.com/package/dsh-chatgpt-siwc)。
+
+也可以在终端把本仓库的版本安装到 `web` 配置中。
 
 ```bash
-git clone https://github.com/calisweetleaf/dsh-siwc-native.git
-cd dsh-siwc-native
-npm ci
+dsh plugin --profile web add github:DaNiuNai/dsh-chatgpt-siwc
+```
+
+仓库已包含编译好的插件和 `siwc-core`，安装时无需本地构建。若出现 `spawn pnpm ENOENT`，请确保 DSH 能调用 `pnpm`。
+
+如需在 DSH 0.2 上回退到适配前的版本 [v2.3.1-local.1](https://github.com/DaNiuNai/dsh-chatgpt-siwc/tree/v2.3.1-local.1)，安装时使用 `github:DaNiuNai/dsh-chatgpt-siwc#v2.3.1-local.1`。
+
+在本仓库中构建插件并运行兼容性测试。
+
+```bash
+git clone https://github.com/DaNiuNai/dsh-chatgpt-siwc.git
+cd dsh-chatgpt-siwc
+npm install
 npm run typecheck
 npm test
-```
-
-检查是否装好：
-
-```bash
-dsh-chatgpt-siwc doctor          # 应输出不含 token 的 JSON：已加载的构建、账户文件、注册、锁、端口
-dsh-chatgpt-siwc discover --json # 应输出不含 token 的插件、认证、模型、能力与诊断报告
-npm pack --dry-run               # 应包含 node_modules/siwc-core 与 lib/discover.js（不含探针）
 ```
 
 ## 使用

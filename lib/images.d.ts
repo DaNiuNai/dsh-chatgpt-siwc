@@ -43,7 +43,7 @@ export declare const MAX_IMAGE_BYTES: number;
 export declare const MAX_REQUEST_IMAGE_BASE64_BYTES: number;
 /** Image occurrences one request may carry (OpenAI documents up to 1,500). */
 export declare const MAX_REQUEST_IMAGES = 1500;
-/** Structural subset of DSH's `ImageAttachmentRef` (dsh-attachment 0.2.2-rc.1). */
+/** Structural subset of DSH's `ImageAttachmentRef`. */
 export interface SiwcImageRef {
     attachmentId: string;
     mediaType: string;
@@ -52,10 +52,13 @@ export interface SiwcImageRef {
     height: number;
     name?: string;
 }
-/** Structural subset of DSH's `ImageRequestTarget`. */
+/** DSH 0.3 separates the hard limit from the preferred encoding size. */
 export interface SiwcImageTarget {
     width: number;
     height: number;
+    maxImageBytes: number;
+    imageTargetBytes: number;
+    /** DSH 0.2 reads only this byte target. */
     maxBytes: number;
 }
 /** Structural subset of DSH's `AttachmentStore` read surface. Either method suffices. */

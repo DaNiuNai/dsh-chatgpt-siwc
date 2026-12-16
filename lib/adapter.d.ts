@@ -30,7 +30,7 @@
  */
 import { LlmAdapter } from '@deepseek-ai/dsh-llm';
 import type { GenerateOptions, LlmModelInfo, LlmProviderInfo, LlmResolvedModelInfo, ModelModality, ResolvedRetryPolicy, RetryPolicyConfig, StreamChunk } from '@deepseek-ai/dsh-llm';
-import type { SiwcImageReader, SiwcImageRef } from './images.ts';
+import type { SiwcImageReader, SiwcImageRef, SiwcImageTarget } from './images.ts';
 import type { PrefixCacheRecord } from './prefix-fingerprint.ts';
 import type { AccountsStore, CatalogModel, UsageWindowSnapshot } from './store.ts';
 /** One user-declared metadata correction for a model id (design §2.4). */
@@ -107,11 +107,7 @@ export declare class ChatGptSiwcAdapter extends LlmAdapter {
      * (the store walks its quality ladder to fit). The token meter reads the
      * same target, so estimate and wire agree.
      */
-    imageRequestTarget(_provider: string, _model: string, image: SiwcImageRef): {
-        width: number;
-        height: number;
-        maxBytes: number;
-    };
+    imageRequestTarget(_provider: string, _model: string, image: SiwcImageRef): SiwcImageTarget;
     /**
      * Read, validate and budget every surface user image for an image-capable
      * model. Fails before the request is sent: bad media type / bytes / size as

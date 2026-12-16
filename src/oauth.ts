@@ -221,7 +221,7 @@ export function manualCallbackUrl(authorizationUrl: string, callbackUrl: string)
     pasted = new URL(trimmed)
   } catch { fail() }
   const redirectUri = authorization!.searchParams.get('redirect_uri')
-  if (redirectUri === null) fail()
+  if (redirectUri === null) return fail()
   let expected: URL
   try { expected = new URL(redirectUri) } catch { fail() }
   if (

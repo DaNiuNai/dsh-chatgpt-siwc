@@ -3,7 +3,7 @@
  *
  * Served by the harness client module system from the `./client` export
  * declared in package.json (`dsh.client.platform: "web"`). The card registers
- * into the Plugins page's `plugins.item` slot — only while the Host serves
+ * into the Plugins page's `plugins.bundle.config` slot — only while the Host serves
  * this plugin's settings namespace — and edits the namespace through the
  * settings scope, so a deployment that never mounts the server half shows no
  * trace of the card. The account panel also starts browser sign-in and
@@ -17,7 +17,7 @@ import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 // Type-only: the ctx.slots Context merge.
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
-// Type-only: the Plugins page's SlotMap declaration for `plugins.item`.
+// Type-only: the Plugins page's SlotMap declaration for `plugins.bundle.config`.
 import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 // Type-only: the ctx.settingsScope Context merge.
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
@@ -30,7 +30,7 @@ import { SIWC_ACCOUNT_REMOTE } from './account-remote.ts'
 import { SiwcAccountController } from './account-controller.ts'
 import css from './card.css'
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** This card's copy. */
     'dsh-chatgpt-siwc': SiwcCardLocaleKey

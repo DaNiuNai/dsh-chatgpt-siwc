@@ -6,9 +6,8 @@ English | [简体中文](README.zh-CN.md)
 <h3>Your own ChatGPT plan inside DeepSeek Harness, over the official Sign in with ChatGPT route</h3>
 
 [![License](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)](LICENSE)
-[![Node](https://img.shields.io/badge/node-%5E22.19.0%20%7C%7C%20%3E%3D24.0.0-339933?style=for-the-badge&logo=node.js&logoColor=white)](package.json)
-[![DSH](https://img.shields.io/badge/DSH-%3E%3D0.2.2--rc.1%20%3C0.3.0-4D6BFE?style=for-the-badge)](package.json)
-[![Tests](https://img.shields.io/badge/tests-672%20passing-2EA043?style=for-the-badge)](tests)
+[![Node](https://img.shields.io/badge/node-%5E24.22.3%20%7C%7C%20%3E%3D26.13.1-339933?style=for-the-badge&logo=node.js&logoColor=white)](package.json)
+[![DSH](https://img.shields.io/badge/DSH-0.3.0--rc.2%20%7C%200.2.2--rc.5-4D6BFE?style=for-the-badge)](package.json)
 [![Prompt cache](https://img.shields.io/badge/prompt%20cache-96.8%25%20measured-555555?style=for-the-badge)](#cache-evidence)
 
 [![Wiki](https://img.shields.io/badge/docs-Wiki-0969DA)](https://github.com/calisweetleaf/dsh-siwc-native/wiki) [![GitHub repository](https://img.shields.io/badge/source-GitHub-181717?logo=github)](https://github.com/DaNiuNai/dsh-chatgpt-siwc) [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/calisweetleaf/badge.svg)](https://hub.xerj.org/contributors/calisweetleaf)
@@ -68,7 +67,7 @@ Nothing from catalog metadata, `serviceTier`, `contextBudget`, `modelOverrides`,
 
 ## Install
 
-Requires Node.js `^22.19.0 || >=24.0.0` and DSH `>=0.2.2-rc.1 <0.3.0`. Use the GitHub address above. Entering only `dsh-chatgpt-siwc` installs the [upstream npm package](https://www.npmjs.com/package/dsh-chatgpt-siwc).
+Tested with DSH `0.3.0-rc.2` and `0.2.2-rc.5`. DSH `0.3.0-rc.2` requires Node.js `^24.22.3 || >=26.13.1`. Entering only `dsh-chatgpt-siwc` installs the [upstream npm package](https://www.npmjs.com/package/dsh-chatgpt-siwc).
 
 You can also install this fork into the `web` profile from a terminal.
 
@@ -77,6 +76,8 @@ dsh plugin --profile web add github:DaNiuNai/dsh-chatgpt-siwc
 ```
 
 This repository includes the compiled plugin and `siwc-core`. No local build is required. If you see `spawn pnpm ENOENT`, make sure DSH can run `pnpm`.
+
+To use the previous build [v2.3.1-local.1](https://github.com/DaNiuNai/dsh-chatgpt-siwc/tree/v2.3.1-local.1) on DSH 0.2, install `github:DaNiuNai/dsh-chatgpt-siwc#v2.3.1-local.1`.
 
 <details>
 <summary>Bundle patch and development install</summary>
@@ -92,14 +93,14 @@ The bundle patch (`cordis.patch.yml`, referenced from `package.json` as `dsh.bun
         agentNameHint: DSH SIWC
 ```
 
-The following development commands apply to the upstream repository.
+Build this fork and run its compatibility tests locally.
 
 ```bash
-git clone https://github.com/calisweetleaf/dsh-siwc-native.git
-cd dsh-siwc-native
-npm ci
+git clone https://github.com/DaNiuNai/dsh-chatgpt-siwc.git
+cd dsh-chatgpt-siwc
+npm install
 npm run typecheck
-npm test                 # build, then vitest
+npm test
 ```
 
 </details>
@@ -175,9 +176,9 @@ This section is the contract the code holds to, and the tests that hold it.
 <details>
 <summary>How the pieces fit</summary>
 
-The repository is an npm workspace with two packages. `dsh-chatgpt-siwc` (the root) is the DSH integration shell: the Cordis plugin entry, the `siwc-dsh-core` adapter, the settings card and browser bundle, the host-free `src/discover.ts`, the OAuth and account store, and the CLI. `siwc-core` (`packages/siwc-core`) is the portable engine: request IR, stream-event model and Responses SSE translator, catalog merge and budget helpers, and the Responses wire builder. It has zero host imports and zero `node:*` imports, which `tests/architecture.test.ts` enforces, and its pure-TS SHA-256 is byte-identical to `node:crypto` so `prompt_cache_key` stays stable across runtimes. Golden fixtures pin the wire bytes and stream chunks.
+The repository is an npm workspace with two packages. `dsh-chatgpt-siwc` (the root) is the DSH integration shell: the Cordis plugin entry, the `siwc-dsh-core` adapter, the settings card and browser bundle, the host-free `src/discover.ts`, the OAuth and account store, and the CLI. `siwc-core` (`packages/siwc-core`) is the portable engine: request IR, stream-event model and Responses SSE translator, catalog merge and budget helpers, and the Responses wire builder. It has zero host imports and zero `node:*` imports, and its pure-TS SHA-256 is byte-identical to `node:crypto` so `prompt_cache_key` stays stable across runtimes.
 
-The tests cover everything verifiable without an account, using injected fakes rather than live endpoints: the wire contract, prefix-invariant bytes, catalog merge, the `service_tier` fallback, SSE translation, ID-token verification, OAuth end to end against a real loopback listener, plugin registration, the settings card, and English and Chinese parity. Live sign-in is an operator step, never an automated test.
+The [compatibility tests](tests/dsh-compat.test.mjs) use simulated responses to check image requests, streaming and error codes without signing in to ChatGPT.
 
 </details>
 

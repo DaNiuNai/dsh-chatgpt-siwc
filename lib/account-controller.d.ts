@@ -23,6 +23,8 @@ export declare class SiwcAccountController extends TypertRemoteService {
     /**
      * Fallback for a browser that cannot reach this host's loopback listener:
      * deliver the pasted callback URL to that listener as a local GET request.
+     * The listener still validates state and performs the code exchange, so this
+     * method adds no second OAuth path and never sees the authorization code.
      */
     completeSignIn(attemptId: string, callbackUrl: string): Promise<SiwcAccountStatus>;
     cancelSignIn(attemptId: string): Promise<SiwcAccountStatus>;

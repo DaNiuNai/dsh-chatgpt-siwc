@@ -6,6 +6,12 @@ All notable changes to `dsh-chatgpt-siwc`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2.3.1-local.2 — 2026-12-16
+
+- Support DSH `0.3.0-rc.2` image requests with separate hard and preferred byte limits. Keep `maxBytes` for DSH 0.2 and the 20 MiB limit per image.
+- Preserve error codes, request IDs and retry delays with `LlmError.fromFailure`. Use the original constructor on older hosts that lack this method.
+- Restore the TypeScript configuration and client build script. Add regression tests for images, streaming and error handling.
+
 ## 2.3.0 — 2026-12-03
 
 ### Added

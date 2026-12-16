@@ -6,9 +6,8 @@
 <h3>在 DeepSeek Harness 里用你自己的 ChatGPT 套餐，走官方 Sign in with ChatGPT 路线</h3>
 
 [![许可](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)](LICENSE)
-[![Node](https://img.shields.io/badge/node-%5E22.19.0%20%7C%7C%20%3E%3D24.0.0-339933?style=for-the-badge&logo=node.js&logoColor=white)](package.json)
-[![DSH](https://img.shields.io/badge/DSH-%3E%3D0.2.2--rc.1%20%3C0.3.0-4D6BFE?style=for-the-badge)](package.json)
-[![测试](https://img.shields.io/badge/测试-672%20通过-2EA043?style=for-the-badge)](tests)
+[![Node](https://img.shields.io/badge/node-%5E24.22.3%20%7C%7C%20%3E%3D26.13.1-339933?style=for-the-badge&logo=node.js&logoColor=white)](package.json)
+[![DSH](https://img.shields.io/badge/DSH-0.3.0--rc.2%20%7C%200.2.2--rc.5-4D6BFE?style=for-the-badge)](package.json)
 [![提示缓存](https://img.shields.io/badge/提示缓存-96.8%25%20实测-555555?style=for-the-badge)](#缓存实测)
 
 [![Wiki](https://img.shields.io/badge/文档-Wiki-0969DA)](https://github.com/calisweetleaf/dsh-siwc-native/wiki/Home-zh-CN) [![GitHub 仓库](https://img.shields.io/badge/source-GitHub-181717?logo=github)](https://github.com/DaNiuNai/dsh-chatgpt-siwc) [![XERJ 语料库贡献者](https://img.shields.io/badge/XERJ语料库-贡献者-8A2BE2)](https://hub.xerj.org/contributors/calisweetleaf)
@@ -68,7 +67,7 @@ turn 4    model -> gpt-6.2-sol         4,207 in        0 cached   cold
 
 ## 安装
 
-需要 Node.js `^22.19.0 || >=24.0.0` 和 DSH `>=0.2.2-rc.1 <0.3.0`。请使用上方的 GitHub 地址。只输入 `dsh-chatgpt-siwc` 会安装 npm 上的[上游版本](https://www.npmjs.com/package/dsh-chatgpt-siwc)。
+已在 DSH `0.3.0-rc.2` 和 `0.2.2-rc.5` 上验证。运行 DSH `0.3.0-rc.2` 需要 Node.js `^24.22.3 || >=26.13.1`。只输入 `dsh-chatgpt-siwc` 会安装 npm 上的[上游版本](https://www.npmjs.com/package/dsh-chatgpt-siwc)。
 
 也可以在终端把本仓库的版本安装到 `web` 配置中。
 
@@ -77,6 +76,8 @@ dsh plugin --profile web add github:DaNiuNai/dsh-chatgpt-siwc
 ```
 
 仓库已包含编译好的插件和 `siwc-core`，安装时无需本地构建。若出现 `spawn pnpm ENOENT`，请确保 DSH 能调用 `pnpm`。
+
+如需在 DSH 0.2 上回退到适配前的版本 [v2.3.1-local.1](https://github.com/DaNiuNai/dsh-chatgpt-siwc/tree/v2.3.1-local.1)，安装时使用 `github:DaNiuNai/dsh-chatgpt-siwc#v2.3.1-local.1`。
 
 <details>
 <summary>Bundle 补丁与开发安装</summary>
@@ -92,14 +93,14 @@ Bundle 补丁（`cordis.patch.yml`，在 `package.json` 中以 `dsh.bundle.patch
         agentNameHint: DSH SIWC
 ```
 
-上游项目的源码开发流程如下。
+在本仓库中构建插件并运行兼容性测试。
 
 ```bash
-git clone https://github.com/calisweetleaf/dsh-siwc-native.git
-cd dsh-siwc-native
-npm ci
+git clone https://github.com/DaNiuNai/dsh-chatgpt-siwc.git
+cd dsh-chatgpt-siwc
+npm install
 npm run typecheck
-npm test                 # 先构建，再运行 vitest
+npm test
 ```
 
 </details>
@@ -175,9 +176,9 @@ dsh-chatgpt-siwc help
 <details>
 <summary>各部分如何组合</summary>
 
-仓库是一个包含两个包的 npm workspace。`dsh-chatgpt-siwc`（根目录）是 DSH 集成外壳：Cordis 插件入口、`siwc-dsh-core` 适配器、设置卡片与浏览器 bundle、不依赖宿主的 `src/discover.ts`、OAuth 与账户存储，以及 CLI。`siwc-core`（`packages/siwc-core`）是可移植引擎：请求 IR、流事件模型与 Responses SSE 翻译器、目录合并与预算工具，以及 Responses 线路构建器。它没有任何宿主导入，也没有任何 `node:*` 导入，由 `tests/architecture.test.ts` 强制保证；其纯 TS 实现的 SHA-256 与 `node:crypto` 逐字节一致，因此 `prompt_cache_key` 在各运行时之间保持稳定。黄金夹具固定了线路字节与流分块。
+仓库是一个包含两个包的 npm workspace。`dsh-chatgpt-siwc`（根目录）是 DSH 集成外壳：Cordis 插件入口、`siwc-dsh-core` 适配器、设置卡片与浏览器 bundle、不依赖宿主的 `src/discover.ts`、OAuth 与账户存储，以及 CLI。`siwc-core`（`packages/siwc-core`）是可移植引擎：请求 IR、流事件模型与 Responses SSE 翻译器、目录合并与预算工具，以及 Responses 线路构建器。它没有任何宿主导入，也没有任何 `node:*` 导入；其纯 TS 实现的 SHA-256 与 `node:crypto` 逐字节一致，因此 `prompt_cache_key` 在各运行时之间保持稳定。
 
-测试覆盖所有无需账户即可验证的内容，使用注入的假实现而非真实端点：线路约定、前缀不变的字节、目录合并、`service_tier` 回退、SSE 翻译、ID 令牌校验、针对真实回环监听器的端到端 OAuth、插件注册、设置卡片，以及中英文一致性。真实登录是操作者步骤，从不作为自动化测试。
+[兼容性测试](tests/dsh-compat.test.mjs)使用模拟响应检查图片请求、流式输出和错误码，不需要登录 ChatGPT。
 
 </details>
 

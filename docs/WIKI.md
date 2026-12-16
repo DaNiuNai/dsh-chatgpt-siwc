@@ -23,7 +23,7 @@ A DeepSeek Harness (DSH) plugin that serves model calls from your own ChatGPT Pl
 | | |
 | --- | --- |
 | Status | 2.2.0 prepared for release (2026-12-02), building on released 2.1.0 (`v2.1.0`); see Status and roadmap |
-| Language / runtime | TypeScript, Node `^22.19.0 \|\| >=24.0.0`, DSH host `>=0.2.2-rc.1 <0.3.0` (`package.json`) |
+| Language / runtime | TypeScript, Node `^22.19.0 \|\| >=24.0.0`, DSH host `^0.2.2-rc.1 \|\| ^0.3.0-rc.2` (`package.json`) |
 | License | MIT |
 | Latest release | [v2.1.0](https://github.com/calisweetleaf/dsh-siwc-native/releases/tag/v2.1.0); 2.2.0 is the prepared successor |
 | npm | [dsh-chatgpt-siwc](https://www.npmjs.com/package/dsh-chatgpt-siwc) — `latest` is `2.1.0` (bundled `siwc-core`); `2.2.0` prepared |
@@ -206,37 +206,36 @@ dsh-chatgpt-siwc status --lang zh
 
 ## Install
 
-**Prerequisites:** Node `^22.19.0 || >=24.0.0`, DeepSeek Harness `>=0.2.2-rc.1 <0.3.0`. The machine must reach `auth.openai.com` (discovery, token, JWKS) and `api.openai.com` (models, Responses) over HTTPS; the browser used for sign-in must run on the same machine as DSH (loopback callback on `127.0.0.1`).
+**Install from GitHub**
 
-**From the web client:** Plugins → install by package name, Git URL, tarball or local path → restart when DSH asks → open the plugin's card → **Sign in with ChatGPT**.
+In DSH, open **Plugins → Add plugin**, paste the line below, and select **Install**.
 
-**From a terminal** (the profile must precede pnpm arguments):
-
-```bash
-dsh plugin --profile web add dsh-chatgpt-siwc              # npm (2.1.0 is published; 2.2.0 prepared)
-dsh plugin --profile web add ./dsh-chatgpt-siwc-2.2.0.tgz  # a packed tarball (bundles siwc-core)
-dsh plugin --profile web why dsh-chatgpt-siwc              # inspect linkage & resolved version
-dsh web --dump-config                                      # confirm siwc-dsh-core route config
+```text
+github:DaNiuNai/dsh-chatgpt-siwc
 ```
 
-Install the packed tarball or the npm package, not a source directory: the published `lib/` needs no build step on the host. Ensure `pnpm` resolves on `PATH` (for example via `corepack enable pnpm` if `dsh plugin` fails with `spawn pnpm ENOENT`). `siwc-core` is a private workspace package and is **not** on npm, so it ships inside the tarball via `bundleDependencies` (`node_modules/siwc-core`); an install that cannot see it would fail at import time. A stale copy of this package elsewhere on Node's module path (for example an old symlink in an ancestor `node_modules`) can shadow the installed one; the plugin logs `dsh-chatgpt-siwc <version> loaded from <path>` at startup, and `dsh-chatgpt-siwc doctor` / `discover` print the same, so check it after every install.
+Enable the plugin and restart DSH if prompted. Open the plugin card and select **Sign in with ChatGPT** to authorize plan access.
 
-Development install:
+Tested with DSH `0.3.0-rc.2` and `0.2.2-rc.5`. DSH `0.3.0-rc.2` requires Node.js `^24.22.3 || >=26.13.1`. Entering only `dsh-chatgpt-siwc` installs the [upstream npm package](https://www.npmjs.com/package/dsh-chatgpt-siwc).
+
+You can also install this fork into the `web` profile from a terminal.
 
 ```bash
-git clone https://github.com/calisweetleaf/dsh-siwc-native.git
-cd dsh-siwc-native
-npm ci
+dsh plugin --profile web add github:DaNiuNai/dsh-chatgpt-siwc
+```
+
+This repository includes the compiled plugin and `siwc-core`. No local build is required. If you see `spawn pnpm ENOENT`, make sure DSH can run `pnpm`.
+
+To use the previous build [v2.3.1-local.1](https://github.com/DaNiuNai/dsh-chatgpt-siwc/tree/v2.3.1-local.1) on DSH 0.2, install `github:DaNiuNai/dsh-chatgpt-siwc#v2.3.1-local.1`.
+
+Build this fork and run its compatibility tests locally.
+
+```bash
+git clone https://github.com/DaNiuNai/dsh-chatgpt-siwc.git
+cd dsh-chatgpt-siwc
+npm install
 npm run typecheck
 npm test
-```
-
-Check that it worked:
-
-```bash
-dsh-chatgpt-siwc doctor          # expected: token-free JSON naming the loaded build, accounts file, registrations, lock, port
-dsh-chatgpt-siwc discover --json # expected: token-free plugin, auth, models, capabilities, diagnostics report
-npm pack --dry-run               # expected: includes node_modules/siwc-core and lib/discover.js (no probe)
 ```
 
 ## Use

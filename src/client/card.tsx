@@ -7,9 +7,9 @@
  * @module dsh-chatgpt-siwc/client/card
  */
 
-// Type-only: the Plugins page's `plugins.item` SlotMap declaration.
+// Type-only: the Plugins page's `plugins.bundle.config` SlotMap declaration.
 import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
-import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { useEffect, useRef, useState } from 'react'
 import { MANAGE_USAGE_URL, RESPONSES_EFFORTS } from '#siwc-lib/constants'
 import type { SiwcCardActions } from './card-form.ts'

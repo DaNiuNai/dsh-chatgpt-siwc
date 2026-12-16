@@ -46,6 +46,7 @@
 import { LlmError, fileHandleText, offloadedImageText, requestImageHandleText, textOnlyImageText } from '@deepseek-ai/dsh-llm'
 import type { ContentBlock, GenerateOptions, Message, ModelModality } from '@deepseek-ai/dsh-llm'
 import { createHash } from 'node:crypto'
+import { fromLlmFailure } from './llm-error.ts'
 import { SiwcError } from '#siwc-lib/errors'
 import { setHasher } from '#siwc-lib/hasher'
 import { buildResponsesRequest } from '#siwc-lib/core/wire/request'
@@ -220,7 +221,7 @@ export function serializeRequest(
   try {
     return buildResponsesRequest(request)
   } catch (error) {
-    if (error instanceof SiwcError) throw new LlmError(error.message, error.code)
+    if (error instanceof SiwcError) throw fromLlmFailure({ message: error.message, code: error.code })
     throw error
   }
 }
