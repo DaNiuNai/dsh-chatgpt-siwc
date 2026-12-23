@@ -16,6 +16,8 @@ import {
   positiveIntField,
   selectField,
   textField,
+  type ModelOverrides,
+  type ModelOverridesDraft,
   type SiwcCardActions,
   type SiwcCardShell,
   type SiwcFieldState,
@@ -33,12 +35,12 @@ export interface SiwcCardConfig {
   instructionsPlacement?: InstructionsPlacement
   /** Service tier preference (`'default'` omits `service_tier`; `'priority'` requests Fast tier when supported). */
   serviceTier?: 'default' | 'priority'
-  /** Global context budget cap in tokens (clamped to catalog `contextWindow`). */
+  /** Global context window in tokens, bounded by each model's catalog maximum. */
   contextBudget?: number
   /** Include `visibility: 'hide'` models in discovery/picker output. */
   includeHiddenModels?: boolean
   /** Per-model metadata corrections (`contextWindow` / `efforts` per model id). */
-  modelOverrides?: Record<string, { contextWindow?: number; efforts?: string[] }>
+  modelOverrides?: ModelOverrides
   /** Public API base the plan token is scoped to. */
   apiBaseUrl?: string
   /** Accounts file override; empty uses the Harness home default. */
@@ -51,6 +53,9 @@ export const EFFORT_OPTIONS = RESPONSES_EFFORTS
 /** Supported service tier values for the settings select control. */
 export const SERVICE_TIER_OPTIONS = ['default', 'priority'] as const
 
+const budgetField = positiveIntField('contextBudget')
+const overridesField = modelOverridesField('modelOverrides', EFFORT_OPTIONS)
+
 /** What the card renders: the shared shell plus one state per field. */
 export interface SiwcCardState extends SiwcCardShell {
   provider: SiwcFieldState
@@ -61,12 +66,17 @@ export interface SiwcCardState extends SiwcCardShell {
   contextBudget: SiwcFieldState
   includeHiddenModels: SiwcFieldState
   modelOverrides: SiwcFieldState
+  /** The table and the JSON editor share one draft, including uncommitted inputs. */
+  overrides?: ModelOverridesDraft
+  invalidWindows: string[]
+  budget?: number
   apiBaseUrl: SiwcFieldState
   storePath: SiwcFieldState
 }
 
 /** The registration-side face the card's slot entry injects. */
 export interface SiwcCardFace extends SiwcCardActions, AccountFace {
+  editModelContext: (slug: string, text: string) => void
   hooks: {
     /** Card snapshot bound by the renderer as useSiwcCard. */
     siwcCard: SnapshotStore<SiwcCardState>
@@ -89,9 +99,9 @@ export class SiwcCardController {
       selectField('reasoningEffort', EFFORT_OPTIONS),
       selectField('instructionsPlacement', INSTRUCTIONS_PLACEMENTS),
       selectField('serviceTier', SERVICE_TIER_OPTIONS),
-      positiveIntField('contextBudget'),
+      budgetField,
       booleanField('includeHiddenModels'),
-      modelOverridesField('modelOverrides', EFFORT_OPTIONS),
+      overridesField,
       textField('apiBaseUrl'),
       textField('storePath'),
     ])
@@ -99,6 +109,10 @@ export class SiwcCardController {
   }
 
   private projection(): SiwcCardState {
+    const modelOverrides = this.form.field('modelOverrides')
+    const overrides = overridesField.draft(modelOverrides.text)
+    const contextBudget = this.form.field('contextBudget')
+    const budget = budgetField.parse(contextBudget.text)
     return {
       ...this.form.shell(),
       provider: this.form.field('provider'),
@@ -106,12 +120,32 @@ export class SiwcCardController {
       reasoningEffort: this.form.field('reasoningEffort'),
       instructionsPlacement: this.form.field('instructionsPlacement'),
       serviceTier: this.form.field('serviceTier'),
-      contextBudget: this.form.field('contextBudget'),
+      contextBudget,
+      budget: budget?.kind === 'set' ? budget.value : undefined,
       includeHiddenModels: this.form.field('includeHiddenModels'),
-      modelOverrides: this.form.field('modelOverrides'),
+      modelOverrides,
+      overrides,
+      invalidWindows: Object.keys(overrides ?? {}).filter(slug => typeof overrides?.[slug].contextWindow === 'string'),
       apiBaseUrl: this.form.field('apiBaseUrl'),
       storePath: this.form.field('storePath'),
     }
+  }
+
+  private editModelContext(slug: string, text: string): void {
+    const { available, writable, saving, overrides } = this.store.getSnapshot()
+    if (!available || !writable || saving || !overrides) return
+    const write = budgetField.parse(text)
+    const previous = Object.hasOwn(overrides, slug) ? overrides[slug] : undefined
+    const entry = { ...previous }
+    const next = { ...overrides, [slug]: entry }
+    if (write?.kind === 'clear') {
+      delete entry.contextWindow
+      // Schemastery supplies an empty efforts array even for a window-only setting.
+      if (!entry.efforts?.length) delete next[slug]
+    } else {
+      entry.contextWindow = write?.value ?? text
+    }
+    this.form.actions().edit('modelOverrides', overridesField.format(next))
   }
 
   /**
@@ -121,7 +155,12 @@ export class SiwcCardController {
   inject(): SiwcCardFace {
     const account = this.account?.inject()
     const fallback = account ?? emptyAccountFace()
-    return { ...fallback, hooks: { siwcCard: this.store, siwcAccount: fallback.hooks.siwcAccount }, ...this.form.actions() }
+    return {
+      ...fallback,
+      hooks: { siwcCard: this.store, siwcAccount: fallback.hooks.siwcAccount },
+      ...this.form.actions(),
+      editModelContext: (slug, text) => this.editModelContext(slug, text),
+    }
   }
 
   /** Drop the form's projection listeners; the scope's own lifecycle is separate. */

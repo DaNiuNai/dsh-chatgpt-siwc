@@ -21,10 +21,9 @@ export declare function filterVisibleCatalogModels(models: readonly CatalogModel
     modelOverrides?: Readonly<Record<string, unknown>>;
 }): CatalogModel[];
 /**
- * Resolve effective context window with precedence:
- * per-model `modelOverride.contextWindow` > global `contextBudget` > catalog `contextWindow`,
- * clamped to never exceed the model's disclosed catalog `contextWindow`.
- * `maxContextWindow` is never exposed here.
+ * A model override wins over the global setting. Only an explicit setting
+ * opts into a larger window; a maximum alone is not a default. Without a
+ * disclosed maximum, keep the catalog default as the conservative ceiling.
  */
 export declare function resolveEffectiveContextWindow(model: CatalogModel | undefined, contextBudget?: number, modelOverride?: {
     contextWindow?: number;

@@ -94,14 +94,20 @@ dsh plugin --profile web add github:DaNiuNai/dsh-chatgpt-siwc
 | --- | --- |
 | 默认推理强度 | 设置模型回答前的思考程度。对话里单独选择的强度优先。如果模型不支持你设置的默认强度，会使用模型自己的默认值。 |
 | 回复速度 | 默认为“标准”。“快速”会向支持的模型请求加速，实际速度可能不变，套餐额度可能消耗得更快。 |
-| 上下文长度上限 | 限制模型一次能参考多少对话内容，以 token 为单位。填大于 0 的整数或留空。实际长度不会超过模型上限。 |
+| 全局上下文窗口 | 填写正整数（token），或留空使用各模型的默认值。可以调高或调低，但不能超过各模型的最大值。 |
 | 显示隐藏的聊天模型 | 默认关闭。开启后，模型选择器会显示默认隐藏的聊天模型。 |
-| 单个模型的设置 | 可以单独限制上下文长度。如果模型没有列出推理强度，还可以补充选项。留空可清除自定义设置。 |
+| 单个模型的设置（JSON） | 与模型列表中的窗口设置同步，还可以补充模型未列出的推理强度。清空整个 JSON 会移除所有单模型设置。 |
+
+### 单独设置模型的上下文窗口
+
+在 **ChatGPT 账户 → 模型列表** 找到模型，在 **上下文窗口（token）** 一栏填写数字，然后点击 **保存所有设置**。灰色数字是留空时继承的值。点击该行的 **重置** 只清除这个模型的窗口设置，不会删除推理强度。
+
+**单模型设置优先于全局设置，两者都留空才使用模型默认值。** 例如，默认值为 272,000、最大值为 872,000 的模型可以填 `872000`。填得更大时，插件仍向 DSH 报告 872,000；模型只列出默认值时，以默认值为上限。
 
 <details>
 <summary>为单个模型填写 JSON</summary>
 
-把下面的 `MODEL_ID` 换成模型列表中的实际 ID。只想限制上下文长度时，去掉 `efforts` 这一项即可。推理强度的名称请使用模型支持的英文标识，可通过 `dsh-chatgpt-siwc models` 查看。
+把下面的 `MODEL_ID` 换成模型列表中的实际 ID。只想设置上下文窗口时，去掉 `efforts` 这一项即可。推理强度的名称请使用模型支持的英文标识，可通过 `dsh-chatgpt-siwc models` 查看。
 
 ```json
 {
@@ -124,7 +130,7 @@ dsh plugin --profile web add github:DaNiuNai/dsh-chatgpt-siwc
 | `reasoningEffort` | 未设置 | 默认推理强度。单次请求明确指定了不支持的强度时会报错。 |
 | `instructionsPlacement` | `auto` | 系统提示位置。自动模式按模型版本选择。选 `instructions` 恢复顶层指令，选 `developer` 强制把合并的提示放入首条开发者消息。 |
 | `serviceTier` | `default` | 默认省略 `service_tier`。选 `priority` 时只向支持的模型请求加速。如果服务返回指明该字段的 HTTP 400 错误，插件会去掉该字段重试一次。 |
-| `contextBudget` | 未设置 | 所有模型的上下文长度上限。 |
+| `contextBudget` | 未设置 | 未单独设置窗口的模型使用此值，受各模型的最大值限制。 |
 | `modelOverrides` | 未设置 | 单个模型的 `contextWindow` 优先于 `contextBudget`，仍受模型自身限制。仅当模型未提供推理强度列表时，才会使用 `efforts`。 |
 | `includeHiddenModels` | `false` | 打开后，如要显示工具模型 `codex-auto-review` 和 `gpt-reserve`，还需在 `modelOverrides` 中列出它们。 |
 | `apiBaseUrl` | `https://api.openai.com/v1` | 只接受 `https://api.openai.com` 下的地址或本机回环地址。仅在信任本机服务时使用后者。 |

@@ -15,12 +15,12 @@ import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client
 import type { ConfigForm as SettingsScope, ConfigFormSnapshot as SettingsScopeSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client'
 
 /** The write one field's staged text performs when the card is saved. */
-export type SiwcFieldWrite =
-  | { kind: 'set'; value: unknown }
+export type SiwcFieldWrite<T = unknown> =
+  | { kind: 'set'; value: T }
   | { kind: 'clear' }
 
 /** How one section field converts between its stored value and its draft text. */
-export interface SiwcFieldSpec {
+export interface SiwcFieldSpec<T = unknown> {
   /** Field name inside the namespace section. */
   field: string
   /** Render a stored value as draft text; the empty string when the section carries none. */
@@ -29,7 +29,7 @@ export interface SiwcFieldSpec {
    * The write this draft text stages, or undefined when the text is not a
    * value this field accepts — which blocks the save rather than discarding it.
    */
-  parse: (text: string) => SiwcFieldWrite | undefined
+  parse: (text: string) => SiwcFieldWrite<T> | undefined
 }
 
 /** One field as the card's control renders it. */
@@ -54,6 +54,8 @@ export interface SiwcCardShell {
   invalid: boolean
   /** Whether a save is crossing the wire. */
   saving: boolean
+  /** The last save was confirmed by the host and no new edits have been made. */
+  saved: boolean
   /** Whether the last save did not land as staged; cleared by the next edit or save. */
   failed: boolean
 }
@@ -126,7 +128,7 @@ export function selectField(field: string, options: readonly string[]): SiwcFiel
 }
 
 /** A positive safe integer field; an empty draft clears the field. */
-export function positiveIntField(field: string): SiwcFieldSpec {
+export function positiveIntField(field: string): SiwcFieldSpec<number> {
   return {
     field,
     format: value => (typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? String(value) : ''),
@@ -155,47 +157,48 @@ export function booleanField(field: string): SiwcFieldSpec {
   }
 }
 
+export type ModelOverrides = Record<string, { contextWindow?: number; efforts?: string[] }>
+/** Unfinished row input stays in the JSON draft as text, never in a settings write. */
+export type ModelOverridesDraft = Record<string, { contextWindow?: number | string; efforts?: string[] }>
+
 /** A JSON object field mapping model ids to `{ contextWindow?, efforts? }`. */
-export function modelOverridesField(field: string, effortOptions: readonly string[]): SiwcFieldSpec {
+export function modelOverridesField(field: string, effortOptions: readonly string[]): SiwcFieldSpec & {
+  draft(text: string): ModelOverridesDraft | undefined
+} {
   const acceptedEfforts = new Set(effortOptions)
+  function draft(text: string): ModelOverridesDraft | undefined {
+    if (!text.trim()) return {}
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(text)
+    } catch {
+      return undefined
+    }
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined
+    for (const [model, entry] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!model.trim() || !entry || typeof entry !== 'object' || Array.isArray(entry)) return undefined
+      for (const [key, value] of Object.entries(entry)) {
+        if (key === 'contextWindow') {
+          if (typeof value !== 'string' && (!Number.isSafeInteger(value) || value <= 0)) return undefined
+        } else if (key === 'efforts') {
+          if (!Array.isArray(value) || !value.every(item => typeof item === 'string' && acceptedEfforts.has(item))) return undefined
+        } else return undefined
+      }
+    }
+    return parsed as ModelOverridesDraft
+  }
   return {
     field,
+    draft,
     format: (value) => {
       if (value === null || typeof value !== 'object' || Array.isArray(value)) return ''
       return Object.keys(value).length === 0 ? '' : JSON.stringify(value, null, 2)
     },
     parse: (text) => {
-      const trimmed = text.trim()
-      if (trimmed === '') return { kind: 'clear' }
-      let parsed: unknown
-      try {
-        parsed = JSON.parse(trimmed)
-      } catch {
-        return undefined
-      }
-      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined
-      const out: Record<string, { contextWindow?: number; efforts?: string[] }> = {}
-      for (const [model, entry] of Object.entries(parsed as Record<string, unknown>)) {
-        if (model.trim().length === 0) return undefined
-        if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) return undefined
-        const obj = entry as Record<string, unknown>
-        for (const key of Object.keys(obj)) {
-          if (key !== 'contextWindow' && key !== 'efforts') return undefined
-        }
-        const clean: { contextWindow?: number; efforts?: string[] } = {}
-        if (Object.hasOwn(obj, 'contextWindow') && obj['contextWindow'] !== undefined) {
-          const cw = obj['contextWindow']
-          if (typeof cw !== 'number' || !Number.isSafeInteger(cw) || cw <= 0) return undefined
-          clean.contextWindow = cw
-        }
-        if (Object.hasOwn(obj, 'efforts') && obj['efforts'] !== undefined) {
-          const eff = obj['efforts']
-          if (!Array.isArray(eff) || !eff.every(item => typeof item === 'string' && acceptedEfforts.has(item))) return undefined
-          clean.efforts = [...eff]
-        }
-        Object.defineProperty(out, model, { value: clean, enumerable: true, configurable: true, writable: true })
-      }
-      return { kind: 'set', value: out }
+      if (!text.trim()) return { kind: 'clear' }
+      const value = draft(text)
+      if (!value || Object.values(value).some(entry => typeof entry.contextWindow === 'string')) return undefined
+      return { kind: 'set', value }
     },
   }
 }
@@ -226,6 +229,7 @@ export class SiwcCardForm<T> {
   private readonly staged = new Map<string, StagedEdit>()
   private readonly listeners = new Set<() => void>()
   private saving = false
+  private saved = false
   private failed = false
 
   /**
@@ -268,6 +272,7 @@ export class SiwcCardForm<T> {
       dirty: plan.length > 0,
       invalid: plan.some(item => item.run === undefined),
       saving: this.saving,
+      saved: this.saved,
       failed: this.failed,
     }
   }
@@ -303,8 +308,9 @@ export class SiwcCardForm<T> {
       },
       save: () => { void this.save() },
       discard: () => {
-        if (this.staged.size === 0 && !this.failed) return
+        if (this.staged.size === 0 && !this.failed && !this.saved) return
         this.staged.clear()
+        this.saved = false
         this.failed = false
         this.publish()
       },
@@ -325,14 +331,20 @@ export class SiwcCardForm<T> {
     this.saving = true
     this.failed = false
     this.publish()
-    let landed = true
-    for (const write of writes) {
-      landed = await write() && landed
+    try {
+      let landed = true
+      for (const write of writes) {
+        landed = await write() && landed
+      }
+      if (landed) this.staged.clear()
+      this.saved = landed
+      this.failed = !landed
+    } catch {
+      this.failed = true
+    } finally {
+      this.saving = false
+      this.publish()
     }
-    if (landed) this.staged.clear()
-    this.saving = false
-    this.failed = !landed
-    this.publish()
   }
 
   /**
@@ -370,6 +382,7 @@ export class SiwcCardForm<T> {
 
   private stage(field: string, edit: StagedEdit): void {
     this.staged.set(field, edit)
+    this.saved = false
     this.failed = false
     this.publish()
   }

@@ -78,7 +78,7 @@ export interface CatalogModel {
     supportsReasoningSummary?: boolean;
     /** Disclosed default context window in tokens. */
     contextWindow?: number;
-    /** Disclosed max context window in tokens — recorded catalog fact ONLY; never exposed in picker or resolveModel().context. */
+    /** Disclosed ceiling in tokens for a user-selected context window, not a default. */
     maxContextWindow?: number;
     /** Input modalities the listing advertised (a raw fact, not a serialization claim). */
     inputModalities?: string[];

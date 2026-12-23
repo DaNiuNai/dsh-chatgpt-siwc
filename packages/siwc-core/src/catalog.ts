@@ -123,20 +123,18 @@ function positiveSafeInt(value: unknown): number | undefined {
 }
 
 /**
- * Resolve effective context window with precedence:
- * per-model `modelOverride.contextWindow` > global `contextBudget` > catalog `contextWindow`,
- * clamped to never exceed the model's disclosed catalog `contextWindow`.
- * `maxContextWindow` is never exposed here.
+ * A model override wins over the global setting. Only an explicit setting
+ * opts into a larger window; a maximum alone is not a default. Without a
+ * disclosed maximum, keep the catalog default as the conservative ceiling.
  */
 export function resolveEffectiveContextWindow(
   model: CatalogModel | undefined,
   contextBudget?: number,
   modelOverride?: { contextWindow?: number },
 ): number | undefined {
-  const catalogWindow = positiveSafeInt(model?.contextWindow)
-  const globalBudget = positiveSafeInt(contextBudget)
-  const overrideWindow = positiveSafeInt(modelOverride?.contextWindow)
-  const candidate = overrideWindow ?? globalBudget ?? catalogWindow
+  const defaultWindow = positiveSafeInt(model?.contextWindow)
+  const ceiling = positiveSafeInt(model?.maxContextWindow) ?? defaultWindow
+  const candidate = positiveSafeInt(modelOverride?.contextWindow) ?? positiveSafeInt(contextBudget) ?? defaultWindow
   if (candidate === undefined) return undefined
-  return catalogWindow !== undefined ? Math.min(candidate, catalogWindow) : candidate
+  return ceiling === undefined ? candidate : Math.min(candidate, ceiling)
 }

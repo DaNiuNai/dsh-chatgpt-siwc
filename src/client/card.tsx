@@ -10,9 +10,10 @@
 // Type-only: the Plugins page's `plugins.bundle.config` SlotMap declaration.
 import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { SafeCatalogModel } from '#siwc-lib/account-types'
+import { resolveEffectiveContextWindow } from '#siwc-lib/catalog'
 import { INSTRUCTIONS_PLACEMENTS, MANAGE_USAGE_URL, RESPONSES_EFFORTS } from '#siwc-lib/constants'
-import type { SiwcCardActions } from './card-form.ts'
 import { SERVICE_TIER_OPTIONS, type SiwcCardFace, type SiwcCardState } from './controller.ts'
 import { errorLocaleKey, type SiwcCardLocaleKey } from './locales.ts'
 
@@ -53,15 +54,19 @@ export function SiwcCard(props: SiwcCardProps) {
   const state = props.useSiwcCard(snapshot => snapshot)
   const accountState = props.useSiwcAccount(snapshot => snapshot)
   if (props.view === 'summary') return <span>{t('summary')}</span>
-  return <><SiwcConfigForm t={t} state={state} face={props} /><SiwcAccountPanel t={t} state={accountState} face={props} /></>
+  const status = accountState.status
+  const hasCatalog = Boolean(status?.signedIn && status.account?.planGranted && status.account.catalog?.length)
+  return <>
+    <SiwcConfigForm t={t} state={state} face={props} hasCatalog={hasCatalog} />
+    <SiwcAccountPanel t={t} state={accountState} config={state} face={props} />
+  </>
 }
 
 const STAGE_KEYS = { listening: 'stageListening', authorize: 'stageAuthorize', callback: 'stageCallback', registered: 'stageRegistered', exchange: 'stageExchange', verify: 'stageVerify', save: 'stageSave', revoking: 'stageRevoking', done: 'stageDone' } as const
 function stageKey(stage: keyof typeof STAGE_KEYS): (typeof STAGE_KEYS)[keyof typeof STAGE_KEYS] { return STAGE_KEYS[stage] ?? 'stageAuthorize' }
 
-export function SiwcAccountPanel({ t, state, face }: { t: T; state: import('./account-controller.ts').AccountState; face: SiwcCardProps }) {
+export function SiwcAccountPanel({ t, state, config, face }: { t: T; state: import('./account-controller.ts').AccountState; config: SiwcCardState; face: SiwcCardProps }) {
   const status = state.status
-  const levels: Record<string, string> = effortLabels(t)
   const pending = status?.attempt?.phase === 'waiting'
   const [pastedCallbackUrl, setPastedCallbackUrl] = useState('')
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
@@ -211,7 +216,7 @@ export function SiwcAccountPanel({ t, state, face }: { t: T; state: import('./ac
     </footer>
     {status?.signedIn && status.account?.usageWindow != null ? <UsageWindowPanel t={t} window={status.account.usageWindow} /> : null}
     {status?.signedIn && status.account?.planGranted ? (
-      <div className="siwc-catalog">
+      <div className="siwc-catalog" id="siwc-model-list">
         <div className="siwc-catalog-head">
           <div>
             <strong>{t('catalogTitle')}</strong>
@@ -219,41 +224,114 @@ export function SiwcAccountPanel({ t, state, face }: { t: T; state: import('./ac
           </div>
           <button type="button" onClick={face.refreshCatalog} disabled={state.loading || state.busy || pending || confirming}>{t('refreshCatalog')}</button>
         </div>
-        {status.account.catalog && status.account.catalog.length > 0 ? (
-          <table className="siwc-catalog-table">
-            <thead>
-              <tr>
-                <th>{t('catalogColModel')}</th>
-                <th>{t('catalogColContext')}</th>
-                <th>{t('catalogColMaxContext')}</th>
-                <th>{t('catalogColEfforts')}</th>
-                <th>{t('catalogColTier')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {status.account.catalog.map(model => (
-                <tr key={model.slug}>
-                  <td><code>{model.slug}</code>{model.displayName !== model.slug ? ` (${model.displayName})` : ''}</td>
-                  <td>{model.contextWindow !== undefined ? model.contextWindow.toLocaleString() : '—'}</td>
-                  <td>{model.maxContextWindow !== undefined ? model.maxContextWindow.toLocaleString() : '—'}</td>
-                  <td>{model.efforts.length > 0 ? model.efforts.map(id => Object.hasOwn(levels, id) ? levels[id] : id).join(', ') : '—'}</td>
-                  <td>
-                    {model.fastAvailable ? <span className="siwc-tier-badge">{t('catalogFastBadge')}</span> : null}
-                    {model.visibility === 'hide' ? <span className="siwc-hidden-badge">{t('catalogHiddenBadge')}</span> : null}
-                    {!model.fastAvailable && model.visibility !== 'hide' ? '—' : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : <p className="siwc-catalog-empty">{t('catalogEmpty')}</p>}
+        {status.account.catalog && status.account.catalog.length > 0 ? <>
+          <p className="siwc-hint" id="siwc-context-hint">{t('catalogContextHint')}</p>
+          {config.overrides === undefined ? <p className="siwc-account-error" role="alert">
+            <a href="#dsh-siwc-model-overrides">{t('catalogFixJson')}</a>
+          </p> : null}
+          <ModelCatalogTable t={t} models={status.account.catalog} config={config} edit={face.editModelContext} />
+          {config.available && config.writable ? <SaveSettings t={t} state={config} face={face} catalog /> : null}
+        </> : <p className="siwc-catalog-empty">{t('catalogEmpty')}</p>}
       </div>
     ) : null}
   </section>
 }
 
+interface WindowEditorProps {
+  t: T
+  config: SiwcCardState
+  edit: SiwcCardFace['editModelContext']
+}
+
+function ModelCatalogTable({ t, models, config, edit }: WindowEditorProps & { models: SafeCatalogModel[] }) {
+  const levels: Record<string, string> = effortLabels(t)
+  return <div className="siwc-catalog-scroll">
+    <table className="siwc-catalog-table">
+      <thead>
+        <tr>
+          <th>{t('catalogColModel')}</th>
+          <th>{t('catalogColWindow')}</th>
+          <th>{t('catalogColContext')}</th>
+          <th>{t('catalogColMaxContext')}</th>
+          <th>{t('catalogColEfforts')}</th>
+          <th>{t('catalogColTier')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {models.map(model => (
+          <tr key={model.slug}>
+            <td><code>{model.slug}</code>{model.displayName !== model.slug ? <div className="siwc-hint">{model.displayName}</div> : null}</td>
+            <td><ModelContextField t={t} model={model} config={config} edit={edit} /></td>
+            <td className="siwc-tokens">{model.contextWindow?.toLocaleString() ?? '—'}</td>
+            <td className="siwc-tokens">{model.maxContextWindow?.toLocaleString() ?? '—'}</td>
+            <td>{model.efforts.length > 0 ? model.efforts.map(id => Object.hasOwn(levels, id) ? levels[id] : id).join(', ') : '—'}</td>
+            <td>
+              {model.fastAvailable ? <span className="siwc-tier-badge">{t('catalogFastBadge')}</span> : null}
+              {model.visibility === 'hide' ? <span className="siwc-hidden-badge">{t('catalogHiddenBadge')}</span> : null}
+              {!model.fastAvailable && model.visibility !== 'hide' ? '—' : null}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+}
+
+function ModelContextField({ t, model, config, edit }: WindowEditorProps & { model: SafeCatalogModel }) {
+  const slug = model.slug
+  const value = config.overrides?.[slug]?.contextWindow
+  const invalid = typeof value === 'string'
+  const inherited = value === undefined && config.budget !== undefined
+  const requested = invalid ? undefined : value ?? config.budget
+  const effective = resolveEffectiveContextWindow(model, requested)
+  const disabled = !config.available || !config.writable || config.saving || config.overrides === undefined
+  const noteId = `siwc-window-${slug}`
+  let note = inherited && config.overrides ? t('catalogInherited') : null
+  if (invalid) note = t('invalidContextBudget')
+  else if (config.overrides && effective !== undefined && requested !== undefined && requested > effective) {
+    note = t(inherited ? 'catalogGlobalCapped' : 'catalogCapped', { tokens: effective.toLocaleString() })
+  }
+  return <>
+    <div className="siwc-window">
+      <input
+        className="siwc-input siwc-tokens" type="text" inputMode="numeric" autoComplete="off"
+        aria-label={t('catalogWindowLabel', { model: slug })}
+        aria-describedby={`siwc-context-hint ${noteId}`}
+        aria-invalid={invalid}
+        value={value ?? ''} disabled={disabled}
+        placeholder={config.overrides === undefined ? '—' : effective?.toLocaleString() ?? '—'}
+        onChange={event => edit(slug, event.currentTarget.value)}
+      />
+      {value !== undefined ? <button type="button" className="siwc-reset" disabled={disabled}
+        aria-label={t('catalogResetWindow', { model: slug })} onClick={() => edit(slug, '')}>{t('reset')}</button> : null}
+    </div>
+    <div id={noteId} className={invalid ? 'siwc-invalid' : 'siwc-hint'}>{note}</div>
+  </>
+}
+
+/** Both save buttons commit the same staged settings, including any JSON edits. */
+function SaveSettings({ t, state, face, catalog }: {
+  t: T; state: SiwcCardState; face: SiwcCardProps; catalog?: boolean
+}) {
+  const blocked = !state.writable || !state.dirty || state.invalid || state.saving
+  return <div className="siwc-footer">
+    <button type="button" className="siwc-save" disabled={blocked} onClick={face.save}>
+      {t(state.saving ? 'saving' : catalog ? 'saveAll' : 'save')}
+    </button>
+    {state.failed ? <span className="siwc-failed" role="status">{t('saveFailed')}</span> : null}
+    {state.invalid ? <span className="siwc-invalid" role="alert">
+      {state.invalidWindows.length ? t('invalidWindows', { models: state.invalidWindows.join(', ') }) : t('fixSettings')}
+    </span> : null}
+    {state.invalidWindows.length > 0 && state.writable ? <button type="button" className="siwc-reset"
+      onClick={() => state.invalidWindows.forEach(slug => face.editModelContext(slug, ''))}>{t('clearInvalidWindows')}</button> : null}
+    {!state.saving && !state.failed && !state.invalid ? <span className="siwc-hint" role="status">
+      {state.saved ? t('saved') : state.dirty ? t('unsaved') : null}
+    </span> : null}
+  </div>
+}
+
 /** The staged form: read-only notice, fields, sign-in note, and the save. */
-function SiwcConfigForm(props: { t: T; state: SiwcCardState; face: SiwcCardActions }) {
+function SiwcConfigForm(props: { t: T; state: SiwcCardState; face: SiwcCardProps; hasCatalog: boolean }) {
   const { t, state } = props
   const discard = useRef(props.face.discard)
   discard.current = props.face.discard
@@ -261,8 +339,7 @@ function SiwcConfigForm(props: { t: T; state: SiwcCardState; face: SiwcCardActio
   if (!state.available) {
     return <p className="siwc-unavailable" role="status">{t('unavailable')}</p>
   }
-  const disabled = !state.writable
-  const blocked = !state.dirty || state.invalid || state.saving
+  const disabled = !state.writable || state.saving
   return (
     <div className="siwc-form">
       {!state.writable ? <p className="siwc-readonly" role="status">{t('readOnly')}</p> : null}
@@ -345,7 +422,7 @@ function SiwcConfigForm(props: { t: T; state: SiwcCardState; face: SiwcCardActio
       <ValueField
         id="dsh-siwc-context-budget"
         label={t('contextBudgetLabel')}
-        hint={t('contextBudgetHint')}
+        hint={<>{t('contextBudgetHint')} {props.hasCatalog ? <a href="#siwc-model-list">{t('catalogJump')}</a> : null}</>}
         state={state.contextBudget}
         disabled={disabled}
         overriddenLabel={t('overridden')}
@@ -407,12 +484,7 @@ function SiwcConfigForm(props: { t: T; state: SiwcCardState; face: SiwcCardActio
         <p>{t('signInBody')}</p>
         <p><a href={MANAGE_USAGE_URL} target="_blank" rel="noreferrer">{t('manageUsage')}</a></p>
       </div>
-      <div className="siwc-footer">
-        {state.failed ? <p className="siwc-failed" role="status">{t('saveFailed')}</p> : null}
-        <button type="button" className="siwc-save" disabled={blocked} onClick={() => { props.face.save() }}>
-          {t(state.saving ? 'saving' : 'save')}
-        </button>
-      </div>
+      <SaveSettings t={t} state={state} face={props.face} />
     </div>
   )
 }
@@ -424,7 +496,7 @@ interface FieldControlProps {
   /** Visible label. */
   label: string
   /** Explanation rendered under the control (shown in place of it while invalid). */
-  hint: string
+  hint: ReactNode
   /** The field's staged state. */
   state: SiwcCardState['provider']
   /** Disables every control (read-only document, or an unavailable namespace). */

@@ -45,7 +45,7 @@ export interface PluginConfig {
     modelOverrides?: Record<string, ModelOverride>;
     /** Service tier preference (`'default'` omits `service_tier`; `'priority'` requests Fast tier when supported). */
     serviceTier?: 'default' | 'priority';
-    /** Global context budget cap in tokens (clamped to catalog `contextWindow`). */
+    /** Global context window in tokens, bounded by each model's catalog maximum. */
     contextBudget?: number;
     /** Include `visibility: 'hide'` models in discovery/picker output (utility slugs stay excluded unless overridden). */
     includeHiddenModels?: boolean;

@@ -36,7 +36,7 @@ import type { PrefixCacheRecord } from './prefix-fingerprint.ts';
 import type { AccountsStore, CatalogModel, UsageWindowSnapshot } from './store.ts';
 /** One user-declared metadata correction for a model id (design §2.4). */
 export interface ModelOverride {
-    /** Context window declared when the catalog does not disclose one. */
+    /** Preferred context window in tokens, taking precedence over the global setting. */
     contextWindow?: number;
     /** Efforts offered when the catalog does not disclose any. */
     efforts?: string[];
@@ -50,11 +50,11 @@ export interface SiwcAdapterOptions {
     reasoningEffort?: string | (() => string | undefined);
     /** Placement for the joined leading prompt. Defaults to model-aware auto. */
     instructionsPlacement?: InstructionsPlacement | (() => InstructionsPlacement | undefined);
-    /** Per-model metadata corrections; fills catalog silences, never contradicts a disclosed fact. */
+    /** Per-model context preferences and fallback reasoning efforts. */
     modelOverrides?: Record<string, ModelOverride> | (() => Record<string, ModelOverride> | undefined);
     /** Service tier preference (`'default'` omits `service_tier`; `'priority'` gates on model support). */
     serviceTier?: 'default' | 'priority' | (() => 'default' | 'priority' | undefined);
-    /** Global context budget cap in tokens (clamped to catalog `contextWindow`). */
+    /** Global context window in tokens, bounded by each model's catalog maximum. */
     contextBudget?: number | (() => number | undefined);
     /** Whether read-time model listing includes `visibility: 'hide'` entries. */
     includeHiddenModels?: boolean | (() => boolean | undefined);

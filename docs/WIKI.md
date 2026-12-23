@@ -142,7 +142,7 @@ previous_input_reuse_rate = cached_tokens / previous_input_tokens
 - **关键行为：**
   - 有会话 id 时发与 `prompt_cache_key` 相等的 `session-id` 请求头；没有会话时不发（`tests/prompt-cache.test.mjs`）。
   - **速度（`serviceTier`）：** 仅当配置为 `'priority'` **且**模型缓存的 `serviceTiers` 包含 `'priority'` **且** `'priority'` 不在 `unsupportedServiceTiers` 中时，才发送 `service_tier: 'priority'`。当收到点名 `service_tier` 的 HTTP `400` 时（排在 `401` 令牌刷新重试之后），排空响应体，将该 slug 的 `'priority'` 持久化进 `unsupportedServiceTiers`，去掉 `service_tier` 并重试一次。
-  - **上下文预算与丰富元数据：** `listModels()` 和 `resolveModel()` 传递 `description`、按力度的 `effortDescriptions` 以及钳位后的 `context.contextWindow`（优先级：`modelOverrides[slug].contextWindow` > `contextBudget` > 目录 `contextWindow`，绝不超过目录公开的 `contextWindow`；`maxContextWindow` 仅作目录事实记录，绝不暴露到选择器）。
+  - **上下文窗口：** 模型发现和 `resolveModel().context.contextWindow` 采用同一规则：单模型 `modelOverrides[slug].contextWindow` > 全局 `contextBudget` > 目录默认值 `contextWindow`。窗口不超过 `maxContextWindow`；未提供最大值时以已知默认值为上限。仅有最大值不会自动启用大窗口。
   - **被动用量窗口响应头：** 在 `/v1/responses` 响应上检查 `x-codex-primary-*`、`x-codex-secondary-*` 和 `x-ratelimit-*` 响应头（排除密钥形态值与 `x-codex-turn-state`），存入 `lastUsageWindow` 与 `store.recordUsageWindow()`。
   - 省略不可用的用量字段（条件展开）——宿主的流累加器会拒绝包含 `undefined` 的自有属性（`mapUsage`）。
   - 原样保留所选的推理力度；显式单次请求的无效力度在上游/验证时失败（`UNSUPPORTED_REASONING_EFFORT`），而模型不支持的默认力度则被省略。
@@ -178,7 +178,7 @@ serializeRequest(options, { reasoningEffort: 'high' })
   - 动态注册以 `client_id=dynamic_agent_client` 和宿主稳定的 `ext_agent_host_id` 开始；签发的 `oaiapp_…` client id 在兑换 code 之前就保存，所以重试会重新连接同一个应用，而不是在你的 ChatGPT 账户上再注册一个。
   - 在 token 端点用 `resource=https://api.openai.com/v1` 兑换 code，无 client secret；用 JWKS、签发方、受众、nonce 验证 ID 令牌。
   - 刷新在账户文件写锁内、重新读取记录后执行，并复用另一个进程已提交的轮换，而不是再次花掉刷新令牌。
-  - `fetchModels()` 仅在 `supported_in_api === false` 时丢弃条目，保留 `visibility`、`description`、`effortDescriptions`、`maxContextWindow`（仅记录事实）和 `serviceTiers`。三个目录写入路径（`SiwcClient.rebuildCatalog()`、`dsh-chatgpt-siwc models`、`refreshDirect()`）全部通过 `mergeCatalogModels` 按 slug 合并。
+  - `fetchModels()` 仅在 `supported_in_api === false` 时丢弃条目，保留 `visibility`、`description`、`effortDescriptions`、`contextWindow`、`maxContextWindow` 和 `serviceTiers`。三个目录写入路径（`SiwcClient.rebuildCatalog()`、`dsh-chatgpt-siwc models`、`refreshDirect()`）全部通过 `mergeCatalogModels` 按 slug 合并。
   - 计划令牌只附加到 `https://api.openai.com` 或本地回环宿主（`src/api-origin.ts`），在配置时和每次 bearer 请求前都会检查。
 
 ### 模型发现——`src/oauth.ts` + `src/index.ts`
@@ -216,7 +216,7 @@ dsh-chatgpt-siwc status --lang zh
 - **输入 / 输出：**输入宿主语言 + `siwcAccount` Typert 远程，输出渲染出的卡片；远程使用严格 `zod` 编解码器，并通过 `SafeCatalogModel[]` 投影剥离 `raw` 和 `base_instructions`。
 - **关键行为：**
   - `SiwcConfigForm` 暴露 `serviceTier`（附带 `'priority'` 2 倍消耗提示）、`contextBudget`、`includeHiddenModels` 与带校验的 `modelOverrides` JSON 编辑器。
-  - `SiwcAccountPanel` 展示本地**缓存命中率 %**（`cacheReadTokens / (inputTokens + cacheReadTokens)`）、带**刷新目录**按钮（`@Remote refreshCatalog()`）的账户级**缓存模型目录**表，以及**观测到的用量窗口**区块（`usageWindow` 为 `null` 时完全隐藏）。
+  - `SiwcAccountPanel` 展示本地**缓存命中率 %**（`cacheReadTokens / (inputTokens + cacheReadTokens)`）、可刷新的账户模型列表和用量窗口。逐行编辑上下文窗口与 `modelOverrides` JSON 使用同一份草稿；重置单行保留该模型的推理强度。点击 **保存所有设置** 提交整张卡片的修改。
   - `zh` 和 `en` 词典携带相同的键集合（类型强制）；卡片用当前宿主语言渲染错误。
   - `package.json` 声明了 `icon: "./visual/icon.svg"`、`dsh.manifestVersion: 1`、`dsh.bundle.listedByDefault: true`、`dsh.bundle.patch`、`dsh.client` 和 `exports["./discover"]`，供插件管理器发现。
   - 各语言的 `meta.detail` 统一指向随插件打包的中文文档 `docs/DETAIL.md`。
@@ -275,7 +275,7 @@ npm test
 | 检查加载的是哪个构建 | `dsh-chatgpt-siwc doctor` | 每次安装后首先检查；同时打印加载路径 |
 | 检查就绪状态与缓存模型 | `dsh-chatgpt-siwc discover` 或工具 `siwc_discover` | 不含 token 与 PII 的摘要/JSON；传入 `--refresh` / `refresh: true` 可刷新 `/v1/models` |
 | 启用快速层级（`priority`） | 卡片 → **服务层级**（`priority`），或配置 `serviceTier: 'priority'` | 仅在目录声明 `priority` 时发送；遇到 `400 service_tier` 时回退一次；更快消耗套餐额度 |
-| 限制上下文窗口或显示隐藏模型 | 卡片 → **上下文预算** / **包含隐藏的目录模型** / **单模型覆盖配置** | 钳位至不超过目录 `context_window`；工具模型除非在覆盖项中指定否则仍排除 |
+| 设置上下文窗口或显示隐藏模型 | 卡片 → **全局上下文窗口** / **模型列表** / **显示隐藏的聊天模型** | 逐行设置优先，最高可设至 `max_context_window`；工具模型除非在覆盖项中指定否则仍排除 |
 | 退出登录 | 卡片 → **退出登录**，或 `dsh-chatgpt-siwc logout` | 尝试结束会话并清除本机令牌。加 `--purge` 会同时删除本机账户记录 |
 | 看登录停在哪一步 | 卡片错误行或宿主日志 | 说出步骤 + 机器码（例如 *exchanging the approval for access*） |
 | 改推理力度 | 在 DSH 里选，或在配置里设 `reasoningEffort` | 显式单次请求的无效力度保持严格拒绝；模型不支持的默认力度会被省略 |
@@ -290,9 +290,9 @@ npm test
 | `reasoningEffort` | 未设置 | 设置且模型支持时作为 Responses 的 `reasoning.effort` 发送 | `src/index.ts`；`src/serialize.ts`（`EFFORT_MAP` 原样保留所选力度） |
 | `instructionsPlacement` | `auto` | 系统提示位置，可选 `auto`、`instructions` 或 `developer` | `src/index.ts` 和 `src/serialize.ts` |
 | `serviceTier` | `'default'` | `'default'` 省略 `service_tier`；`'priority'` 在模型声明支持时请求快速层级 | `src/index.ts`；`src/adapter.ts`；`packages/siwc-core/src/core/wire/request.ts` |
-| `contextBudget` | 未设置 | 可选全局正整数 token 上限，钳位至不超过模型目录 `contextWindow` | `src/index.ts`；`packages/siwc-core/src/catalog.ts` |
+| `contextBudget` | 未设置 | 全局窗口（正整数 token），不超过 `maxContextWindow`；若未提供最大值则以已知默认值为上限 | `src/index.ts`；`packages/siwc-core/src/catalog.ts` |
 | `includeHiddenModels` | `false` | 在发现/选择器中显示 `visibility: 'hide'` 的对话模型；除非在 `modelOverrides` 中指定否则排除工具模型 | `src/index.ts`；`packages/siwc-core/src/catalog.ts` |
-| `modelOverrides` | 未设置 | 单模型 `{ contextWindow?, efforts? }`；优先级高于 `contextBudget`，仍钳位至目录 `contextWindow` | `src/index.ts`；`src/adapter.ts`；`packages/siwc-core/src/catalog.ts` |
+| `modelOverrides` | 未设置 | 单模型 `{ contextWindow?, efforts? }`；窗口优先于 `contextBudget`，受同一模型上限限制 | `src/index.ts`；`src/adapter.ts`；`packages/siwc-core/src/catalog.ts` |
 | `storePath` | 宿主目录下的 `chatgpt-siwc/accounts.json` | 账户文件覆盖 | `src/index.ts`；`src/store.ts` |
 | `streamIdleTimeoutMs` | `300000` | Responses 流的字节空闲看门狗，同时也是等待 HTTP 响应头的同一预算；接受心跳流量 | `src/adapter.ts`（`streamIdleTimeoutSource`、`300_000` 回退值）；`src/index.ts` |
 
@@ -506,7 +506,7 @@ import { setHasher } from 'siwc-core/hasher'
 | 缓存亲和性 | 相关请求被路由到具有相同前缀缓存的服务节点的倾向 |
 | `systemPromptUpdate: 'in-history'` | 适配器的声明：变化的系统提示追加到历史里，而不是重写消息 0 |
 | `serviceTier` | 配置项（`'default'` 省略 `service_tier`；`'priority'` 在模型声明支持且未被拉黑时请求快速层级） |
-| `contextBudget` | 可选全局正整数 token 上限，钳位至不超过模型目录公开的 `context_window` |
+| `contextBudget` | 未单独设置窗口的模型使用的全局值（正整数 token），留空使用模型默认值 |
 | `replayState` | 消息上适配器私有的推理数据（`{v:1, key}` + 按块条目），只有键匹配时才重放 |
 | 套餐作用域开关 | 模型调用需要授予的 `chatgpt.tokens.use.direct` 作用域——只登录不是授权 |
 | 单应用上限 | 用户在 ChatGPT 设置（管理用量）里管理的按应用用量上限 |
