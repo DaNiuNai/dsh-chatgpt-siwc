@@ -75,7 +75,7 @@ export declare const Config: Schema<Schemastery.ObjectS<NoInfer<{
     agentNameHint: Schema<string, string, "volatile-defined">;
     apiBaseUrl: Schema<string, string, "volatile">;
     reasoningEffort: Schema<string, string, "volatile">;
-    instructionsPlacement: Schema<"developer" | "auto" | "instructions", "developer" | "auto" | "instructions", "volatile-defined">;
+    instructionsPlacement: Schema<"auto" | "instructions" | "developer", "auto" | "instructions" | "developer", "volatile-defined">;
     modelOverrides: Schema<NoInfer<import("@deepseek-ai/cosmokit").Dict<{
         contextWindow?: number | null | undefined;
         efforts?: string[] | null | undefined;
@@ -93,7 +93,7 @@ export declare const Config: Schema<Schemastery.ObjectS<NoInfer<{
     agentNameHint: Schema<string, string, "volatile-defined">;
     apiBaseUrl: Schema<string, string, "volatile">;
     reasoningEffort: Schema<string, string, "volatile">;
-    instructionsPlacement: Schema<"developer" | "auto" | "instructions", "developer" | "auto" | "instructions", "volatile-defined">;
+    instructionsPlacement: Schema<"auto" | "instructions" | "developer", "auto" | "instructions" | "developer", "volatile-defined">;
     modelOverrides: Schema<NoInfer<import("@deepseek-ai/cosmokit").Dict<{
         contextWindow?: number | null | undefined;
         efforts?: string[] | null | undefined;

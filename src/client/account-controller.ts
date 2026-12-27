@@ -66,7 +66,7 @@ export class SiwcAccountController {
       const unmount = await this.ctx.remote.$mount(SIWC_ACCOUNT_REMOTE)
       if (this.disposed) { await unmount(); return }
       this.unmount = unmount
-      this.follow = this.ctx.inject(['remote.siwcAccount'], child => {
+      this.follow = this.ctx.inject(['remote:siwcAccount'], child => {
         this.remote = child.remote.siwcAccount as Namespace
         void this.refresh()
         // Fast only while a sign-in waits on the browser; otherwise every 30 s

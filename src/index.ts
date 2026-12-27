@@ -41,7 +41,6 @@ import { EFFORT_MAP } from './serialize.ts'
 import { AccountsStore } from './store.ts'
 import { loadedIdentity } from './doctor.ts'
 import { createSiwcDiscoveryTool } from './discover.ts'
-import type { SiwcImageReader } from './images.ts'
 
 export const name = 'dsh-chatgpt-siwc'
 
@@ -182,7 +181,7 @@ export function apply(ctx: Context, config: PluginConfig = {}): void {
     const info: unknown = Reflect.get(ctx.logger ?? {}, 'info')
     if (typeof info === 'function') info.call(ctx.logger, `dsh-chatgpt-siwc ${version} loaded from ${root}; accounts file ${new AccountsStore(resolveConfig(config).storePath).path}`)
   } catch { /* diagnostics only */ }
-  let current: () => ResolvedConfig = () => resolveConfig(config)
+  const current = () => resolveConfig(config)
   const store = (): AccountsStore => new AccountsStore(current().storePath)
   const adapter = new ChatGptSiwcAdapter({
     store: () => store(),
@@ -197,14 +196,7 @@ export function apply(ctx: Context, config: PluginConfig = {}): void {
     // The host attachment service, resolved per call and never required: the
     // plugin loads without it, and only an image request to an image-capable
     // model needs it (it then fails with a clear UNSUPPORTED_CONTENT).
-    attachments: () => {
-      try {
-        const get: unknown = Reflect.get(ctx, 'get')
-        return typeof get === 'function' ? get.call(ctx, 'attachments') as SiwcImageReader | undefined : undefined
-      } catch {
-        return undefined
-      }
-    },
+    attachments: () => ctx.get('attachments'),
   })
 
   // Route and directory registration: one route, swapped atomically when a
@@ -320,23 +312,15 @@ export function apply(ctx: Context, config: PluginConfig = {}): void {
     if (typeof dispose === 'function') toolsCtx.effect(() => dispose)
   })
 
-  // Settings section: while a settings service is mounted, the namespace is
-  // served for the web card and every committed change re-judges the
-  // registrations above; without one, the composition config stays authoritative.
+  // DSH derives the form from the entry's volatile Config fields. The custom
+  // account card replaces the auto-generated page for this plugin instance.
   ctx.inject(['settings'], (settingsCtx) => {
-    const installSection: unknown = Reflect.get(settingsCtx.settings, 'installSection')
-    if (typeof installSection === 'function') installSection.call(settingsCtx.settings, ctx, SETTINGS_NS, Config, resolveConfig(config), {
-      validate: (value: ResolvedConfig) => { validateConfig(value) },
-      setSource: (source: () => PluginConfig) => {
-        current = () => resolveConfig(source())
-      },
-      onChange: () => {
-        ensureRegistered(true)
-      },
-    })
-    else settingsCtx.effect(() => settingsCtx.settings.configure({ auto: false }, ctx.fiber))
+    settingsCtx.effect(() => settingsCtx.settings.configure({ auto: false }, ctx.fiber))
   })
-  if (typeof ctx.on === 'function') ctx.on('loader/volatile-update', () => { validateConfig(current()); ensureRegistered(true) })
+  ctx.on('loader/volatile-update', () => {
+    validateConfig(current())
+    ensureRegistered(true)
+  })
 }
 
 // ---------------------------------------------------------------------------

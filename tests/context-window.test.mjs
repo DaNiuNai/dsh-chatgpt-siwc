@@ -37,7 +37,7 @@ describe('context window selection', () => {
     const config = { storePath: 'unused-test-store' }
     let adapter, discover
     apply({
-      effect: install => install(), inject() {},
+      effect: install => install(), inject() {}, on() {},
       llm: {
         registerAdapter: (_, value) => { adapter = value; return () => {} },
         registerConfigurableProviders: () => () => {},

@@ -1,12 +1,11 @@
 /**
- * Image input preparation for the SIWC route (provider layer, no host imports).
+ * Image input preparation for the SIWC route (type-only host imports).
  *
  * DSH hands an adapter durable image references (`ImageBlock.attachment`, an
  * `ImageAttachmentRef` from `@deepseek-ai/dsh-attachment`), never bytes, URLs or
  * paths. The bytes live in the host's attachment service (`ctx.attachments`),
  * which exposes `readImageRequest(ref, target, signal)` (a deterministic request
- * version sized to the route's `imageRequestTarget`) and the older
- * `readImage(ref, signal)` (the verified normalized bytes). This module reads
+ * version sized to the route's `imageRequestTarget`). This module reads
  * one request version per unique surface attachment, validates it, and hands
  * `serialize.ts` the inline payload the core wire builder renders as an
  * `input_image` `data:` URL.
@@ -25,6 +24,8 @@
  *
  * @module dsh-chatgpt-siwc/images
  */
+import type { AttachmentStore } from '@deepseek-ai/dsh-attachment';
+import type { ImageAttachmentRef, ImageRequestTarget } from '@deepseek-ai/dsh-attachment/types';
 /** Media types this route carries (OpenAI "Images and vision": PNG, JPEG, WEBP, non-animated GIF). */
 export declare const SUPPORTED_IMAGE_MEDIA_TYPES: readonly ["image/png", "image/jpeg", "image/webp", "image/gif"];
 export type SupportedImageMediaType = typeof SUPPORTED_IMAGE_MEDIA_TYPES[number];
@@ -43,38 +44,9 @@ export declare const MAX_IMAGE_BYTES: number;
 export declare const MAX_REQUEST_IMAGE_BASE64_BYTES: number;
 /** Image occurrences one request may carry (OpenAI documents up to 1,500). */
 export declare const MAX_REQUEST_IMAGES = 1500;
-/** Structural subset of DSH's `ImageAttachmentRef`. */
-export interface SiwcImageRef {
-    attachmentId: string;
-    mediaType: string;
-    bytes: number;
-    width: number;
-    height: number;
-    name?: string;
-}
-/** DSH 0.3 separates the hard limit from the preferred encoding size. */
-export interface SiwcImageTarget {
-    width: number;
-    height: number;
-    maxImageBytes: number;
-    imageTargetBytes: number;
-    /** DSH 0.2 reads only this byte target. */
-    maxBytes: number;
-}
-/** Structural subset of DSH's `AttachmentStore` read surface. Either method suffices. */
-export interface SiwcImageReader {
-    readImageRequest?(ref: SiwcImageRef, target: SiwcImageTarget, signal?: AbortSignal): Promise<{
-        data: Uint8Array;
-        mediaType: string;
-        bytes: number;
-        width: number;
-        height: number;
-    }>;
-    readImage?(ref: SiwcImageRef, signal?: AbortSignal): Promise<{
-        ref: SiwcImageRef;
-        data: Uint8Array;
-    }>;
-}
+export type SiwcImageRef = ImageAttachmentRef;
+export type SiwcImageTarget = ImageRequestTarget;
+export type SiwcImageReader = Pick<AttachmentStore, 'readImageRequest'>;
 /** One validated request version, ready for the wire. */
 export interface PreparedImage {
     mediaType: SupportedImageMediaType;
@@ -110,9 +82,5 @@ export declare function validateImageVersion(ref: SiwcImageRef, version: {
     width?: unknown;
     height?: unknown;
 }): PreparedImage;
-/**
- * Read and validate the request version of every unique attachment, keyed by
- * attachment id. Prefers `readImageRequest` (sized to the route target) and
- * falls back to `readImage` for an older store.
- */
+/** Read and validate one request version per unique attachment id. */
 export declare function prepareImageVersions(refs: readonly SiwcImageRef[], reader: SiwcImageReader | undefined, target: (ref: SiwcImageRef) => SiwcImageTarget, signal?: AbortSignal): Promise<Map<string, PreparedImage>>;

@@ -23,6 +23,12 @@ function panelText(state, messages) {
 }
 
 describe.each([['zh', zh], ['en', en]])('account panel in %s', (_, messages) => {
+  it('counts cached and uncached tokens once each in the displayed hit rate', () => {
+    const usage = { requests: 2, inputTokens: 160, cacheReadTokens: 1840, outputTokens: 200 }
+    const status = { signedIn: true, account: { planGranted: true, usage } }
+    expect(panelText({ status }, messages)).toContain(formatMessage(messages.cacheHitRate, { pct: 92 }))
+  })
+
   it('explains a partial registration and displays the error code once', () => {
     const code = 'unsupported_country_region_territory'
     const error = new TokenEndpointError(403, { error: { code } })

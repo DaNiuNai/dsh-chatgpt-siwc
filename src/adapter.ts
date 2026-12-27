@@ -53,7 +53,6 @@ import { replayKey, SERIALIZABLE_INPUT_MODALITIES, serializeRequest } from './se
 import type { SerializeImages } from './serialize.ts'
 import { assertImageRef, ImageInputError, MAX_REQUEST_IMAGE_BASE64_BYTES, MAX_REQUEST_IMAGES, prepareImageVersions, siwcImageRequestTarget } from './images.ts'
 import type { SiwcImageReader, SiwcImageRef, SiwcImageTarget } from './images.ts'
-import { fromLlmFailure } from './llm-error.ts'
 import { SiwcClient } from '#siwc-lib/core/engine/client'
 import type { SiwcAdmissionFailure } from '#siwc-lib/core/engine/client'
 import { ResponsesTranslator } from '#siwc-lib/core/stream/translator'
@@ -114,15 +113,6 @@ function surfaceUserImages(messages: GenerateOptions['messages']): ImageBlock[] 
     for (const block of message.content) if (block.type === 'image') images.push(block)
   }
   return images
-}
-
-/** Any image anywhere in the request, nested tool results included. */
-function requestHasImage(messages: GenerateOptions['messages']): boolean {
-  const walk = (blocks: readonly unknown[]): boolean => blocks.some(raw => {
-    const block = raw as { type?: unknown; content?: unknown }
-    return block.type === 'image' || (block.type === 'tool-result' && Array.isArray(block.content) && walk(block.content))
-  })
-  return messages.some(message => walk(message.content as readonly unknown[]))
 }
 
 /** Display name of the one provider route this adapter serves. */
@@ -270,7 +260,7 @@ function streamErrorToLlm(err: SiwcError): LlmError {
  * already ran the load-bearing branch order with the real host predicates; this
  * attaches the same facts with NO cause, exactly as the pre-extraction admissionError. */
 function admissionFailureToLlm(failure: SiwcAdmissionFailure): LlmError {
-  return fromLlmFailure({
+  return LlmError.fromFailure({
     message: failure.message,
     code: failure.code,
     ...(failure.status !== undefined ? { status: failure.status } : {}),
@@ -514,8 +504,7 @@ export class ChatGptSiwcAdapter extends LlmAdapter {
    * IMAGE_OFFLOAD_REQUIRED naming how many oldest occurrences to offload.
    * Never logs; no message carries image bytes.
    */
-  private async prepareImages(options: GenerateOptions): Promise<SerializeImages> {
-    const occurrences = surfaceUserImages(options.messages)
+  private async prepareImages(options: GenerateOptions, occurrences: ImageBlock[]): Promise<SerializeImages> {
     const live = occurrences.filter(block => block.offloaded !== true)
     try {
       const refs = live.map(block => assertImageRef(block.attachment))
@@ -604,9 +593,14 @@ export class ChatGptSiwcAdapter extends LlmAdapter {
   }
 
   async *stream(options: GenerateOptions): AsyncIterable<StreamChunk> {
+    // DSH 0.4 places the id on a successful finish or inside the failure.
+    let requestId: ProviderRequestId | undefined
     const finishAborted = (): StreamChunk => ({
       type: 'finish',
-      reason: { kind: 'aborted', failure: { message: errorText('callAborted', 'en'), code: 'ABORTED' } },
+      reason: { kind: 'aborted', failure: {
+        message: errorText('callAborted', 'en'), code: 'ABORTED',
+        ...(requestId === undefined ? {} : { requestId }),
+      } },
     })
     if (options.signal?.aborted) {
       yield finishAborted()
@@ -664,9 +658,10 @@ export class ChatGptSiwcAdapter extends LlmAdapter {
     // bytes; every other model keeps the host's text projection, byte-identical
     // to the text-only route. A request without any image never reaches here.
     let images: SerializeImages | undefined
-    if (derivedInputModalities(catalogModel).includes('image') && requestHasImage(options.messages)) {
+    const occurrences = derivedInputModalities(catalogModel).includes('image') ? surfaceUserImages(options.messages) : []
+    if (occurrences.length > 0) {
       try {
-        images = await this.prepareImages(options)
+        images = await this.prepareImages(options, occurrences)
       } catch (err) {
         if (options.signal?.aborted) {
           yield finishAborted()
@@ -809,6 +804,8 @@ export class ChatGptSiwcAdapter extends LlmAdapter {
       }
     }
     if (!response.ok) throw admissionFailureToLlm(await this.client.admissionFailure(response))
+    const id = response.headers.get('x-request-id')
+    if (id) requestId = ProviderRequestId(id)
     const usageWindowSnapshot = extractUsageWindowSnapshot(response.headers)
     if (usageWindowSnapshot !== undefined) {
       this.lastUsageWindow = usageWindowSnapshot
@@ -816,7 +813,7 @@ export class ChatGptSiwcAdapter extends LlmAdapter {
     }
     // The provider accepted the request and then sent no body at all. That is a
     // malformed response, not a refused admission, and it is not retryable.
-    if (response.body === null) throw new LlmError('ChatGPT returned an empty reply. Please try again.', 'MALFORMED_RESPONSE')
+    if (response.body === null) throw new LlmError('ChatGPT returned an empty reply. Please try again.', 'MALFORMED_RESPONSE', { requestId })
 
     const translator = new ResponsesTranslator({ replayKey: key })
     let lastUsage: SiwcUsage | undefined
@@ -842,11 +839,10 @@ export class ChatGptSiwcAdapter extends LlmAdapter {
           }
           if (ev.type === 'finish') {
             emitPrefix(lastUsage)
-            yield {
+            yield ev.reason === 'aborted' ? finishAborted() : {
               type: 'finish',
-              reason: ev.reason === 'aborted'
-                ? { kind: 'aborted', failure: { message: errorText('callAborted', 'en'), code: 'ABORTED' } }
-                : { kind: ev.reason },
+              reason: { kind: ev.reason },
+              ...(requestId === undefined ? {} : { requestId }),
               ...(ev.replay !== undefined ? { replayState: toReplayEnvelope(ev.replay) } : {}),
             }
             return
@@ -862,6 +858,14 @@ export class ChatGptSiwcAdapter extends LlmAdapter {
           throw streamErrorToLlm(terminal)
         }
       }
+      if (options.signal?.aborted) {
+        yield finishAborted()
+        return
+      }
+      translator.end()
+      const closed = translator.terminalError
+      if (closed !== undefined) throw streamErrorToLlm(closed)
+      throw new LlmError(errorText('streamNoTerminal', 'en'), 'TRANSPORT')
     } catch (err) {
       // A caller abort can reach here as a socket rejection instead of a clean
       // end-of-stream. It is still an abort, not a transport fault.
@@ -871,18 +875,12 @@ export class ChatGptSiwcAdapter extends LlmAdapter {
       }
       // Inside the stream read an untyped failure is a transport fault (the
       // socket died mid-body); typed failures keep their own classification (F1).
-      if (err instanceof LlmError || err instanceof SiwcError || err instanceof SseIdleTimeoutError) throw toLlmError(err)
-      throw new LlmError(err instanceof Error ? err.message : String(err), 'TRANSPORT', { cause: err })
+      if (err instanceof LlmError || err instanceof SiwcError || err instanceof SseIdleTimeoutError) {
+        const error = toLlmError(err)
+        if (requestId === undefined) throw error
+        throw LlmError.fromFailure({ ...error.failure, requestId }, { cause: error })
+      }
+      throw new LlmError(err instanceof Error ? err.message : String(err), 'TRANSPORT', { cause: err, requestId })
     }
-
-    if (options.signal?.aborted) {
-      yield finishAborted()
-      return
-    }
-
-    translator.end()
-    const closed = translator.terminalError
-    if (closed !== undefined) throw toLlmError(streamErrorToLlm(closed))
-    throw new LlmError(errorText('streamNoTerminal', 'en'), 'TRANSPORT')
   }
 }

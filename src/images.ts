@@ -1,12 +1,11 @@
 /**
- * Image input preparation for the SIWC route (provider layer, no host imports).
+ * Image input preparation for the SIWC route (type-only host imports).
  *
  * DSH hands an adapter durable image references (`ImageBlock.attachment`, an
  * `ImageAttachmentRef` from `@deepseek-ai/dsh-attachment`), never bytes, URLs or
  * paths. The bytes live in the host's attachment service (`ctx.attachments`),
  * which exposes `readImageRequest(ref, target, signal)` (a deterministic request
- * version sized to the route's `imageRequestTarget`) and the older
- * `readImage(ref, signal)` (the verified normalized bytes). This module reads
+ * version sized to the route's `imageRequestTarget`). This module reads
  * one request version per unique surface attachment, validates it, and hands
  * `serialize.ts` the inline payload the core wire builder renders as an
  * `input_image` `data:` URL.
@@ -25,6 +24,9 @@
  *
  * @module dsh-chatgpt-siwc/images
  */
+
+import type { AttachmentStore } from '@deepseek-ai/dsh-attachment'
+import type { ImageAttachmentRef, ImageRequestTarget, RequestImageAttachment } from '@deepseek-ai/dsh-attachment/types'
 
 /** Media types this route carries (OpenAI "Images and vision": PNG, JPEG, WEBP, non-animated GIF). */
 export const SUPPORTED_IMAGE_MEDIA_TYPES = Object.freeze(['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const)
@@ -48,33 +50,9 @@ export const MAX_REQUEST_IMAGE_BASE64_BYTES = 64 * 1024 * 1024
 /** Image occurrences one request may carry (OpenAI documents up to 1,500). */
 export const MAX_REQUEST_IMAGES = 1500
 
-/** Structural subset of DSH's `ImageAttachmentRef`. */
-export interface SiwcImageRef {
-  attachmentId: string
-  mediaType: string
-  bytes: number
-  width: number
-  height: number
-  name?: string
-}
-
-/** DSH 0.3 separates the hard limit from the preferred encoding size. */
-export interface SiwcImageTarget {
-  width: number
-  height: number
-  maxImageBytes: number
-  imageTargetBytes: number
-  /** DSH 0.2 reads only this byte target. */
-  maxBytes: number
-}
-
-/** Structural subset of DSH's `AttachmentStore` read surface. Either method suffices. */
-export interface SiwcImageReader {
-  readImageRequest?(ref: SiwcImageRef, target: SiwcImageTarget, signal?: AbortSignal): Promise<{
-    data: Uint8Array; mediaType: string; bytes: number; width: number; height: number
-  }>
-  readImage?(ref: SiwcImageRef, signal?: AbortSignal): Promise<{ ref: SiwcImageRef; data: Uint8Array }>
-}
+export type SiwcImageRef = ImageAttachmentRef
+export type SiwcImageTarget = ImageRequestTarget
+export type SiwcImageReader = Pick<AttachmentStore, 'readImageRequest'>
 
 /** One validated request version, ready for the wire. */
 export interface PreparedImage {
@@ -118,13 +96,11 @@ export function sniffImageMediaType(data: Uint8Array): SupportedImageMediaType |
 
 /** The request target this route asks the store for: source dimensions, bytes capped. */
 export function siwcImageRequestTarget(ref: Pick<SiwcImageRef, 'width' | 'height' | 'bytes'>): SiwcImageTarget {
-  const imageTargetBytes = Math.min(ref.bytes, MAX_IMAGE_BYTES)
   return {
     width: ref.width,
     height: ref.height,
     maxImageBytes: MAX_IMAGE_BYTES,
-    imageTargetBytes,
-    maxBytes: imageTargetBytes,
+    imageTargetBytes: Math.min(ref.bytes, MAX_IMAGE_BYTES),
   }
 }
 
@@ -178,11 +154,7 @@ export function validateImageVersion(ref: SiwcImageRef, version: { data: unknown
   return { mediaType: version.mediaType, base64: Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString('base64'), bytes: data.byteLength, width, height }
 }
 
-/**
- * Read and validate the request version of every unique attachment, keyed by
- * attachment id. Prefers `readImageRequest` (sized to the route target) and
- * falls back to `readImage` for an older store.
- */
+/** Read and validate one request version per unique attachment id. */
 export async function prepareImageVersions(
   refs: readonly SiwcImageRef[],
   reader: SiwcImageReader | undefined,
@@ -191,7 +163,7 @@ export async function prepareImageVersions(
 ): Promise<Map<string, PreparedImage>> {
   const prepared = new Map<string, PreparedImage>()
   if (refs.length === 0) return prepared
-  if (reader === undefined || (typeof reader.readImageRequest !== 'function' && typeof reader.readImage !== 'function')) {
+  if (reader === undefined) {
     throw new ImageInputError(
       'Message not sent. DSH can’t read attachments right now. Remove the image or enable the attachment service.',
       'UNSUPPORTED_CONTENT',
@@ -200,14 +172,9 @@ export async function prepareImageVersions(
   for (const ref of refs) {
     if (prepared.has(ref.attachmentId)) continue
     signal?.throwIfAborted()
-    let version: { data: unknown; mediaType: unknown; width?: unknown; height?: unknown }
+    let version: RequestImageAttachment
     try {
-      if (typeof reader.readImageRequest === 'function') {
-        version = await reader.readImageRequest(ref, target(ref), signal)
-      } else {
-        const stored = await reader.readImage!(ref, signal)
-        version = { data: stored.data, mediaType: stored.ref?.mediaType ?? ref.mediaType, width: stored.ref?.width, height: stored.ref?.height }
-      }
+      version = await reader.readImageRequest(ref, target(ref), signal)
     } catch (error) {
       if (signal?.aborted) throw error
       // The store's own message may name a host path; keep it out of the model-facing error.

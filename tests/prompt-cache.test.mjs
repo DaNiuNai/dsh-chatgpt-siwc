@@ -1,5 +1,9 @@
 import { createHash } from 'node:crypto'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
+import {
+  BlockAssembler, createSystemMessage, createToolResultMessage, createUserMessage, LlmRuntime,
+} from '@deepseek-ai/dsh-llm'
 import { ChatGptSiwcAdapter } from '../lib/adapter.js'
 import { Config } from '../lib/index.js'
 import { INSTRUCTIONS_PLACEMENTS } from '#siwc-lib/constants'
@@ -17,6 +21,64 @@ const wire = (messages, options, defaults) => serializeRequest({ provider, model
 const developer = text => ({ type: 'message', role: 'developer', content: [{ type: 'input_text', text }] })
 
 describe('DSH prompt cache contract', () => {
+  it('keeps the prefix and encrypted tool history through DSH 0.4 runtime dispatch', async () => {
+    const ctx = new Context()
+    onTestFinished(() => ctx.fiber.dispose())
+    await ctx.plugin(LlmRuntime).await()
+    const account = {
+      client_id: 'test', subject: 'test', scopes: ['chatgpt.tokens.use.direct'],
+      access_token: 'offline', refresh_token: 'offline', expires_at: Number.MAX_SAFE_INTEGER,
+    }
+    const store = { active: async () => account, recordUsage: vi.fn(async () => {}) }
+    const reasoning = { type: 'reasoning', summary: [], encrypted_content: 'opaque-replay' }
+    const call = { type: 'function_call', call_id: 'call-1', name: 'lookup', arguments: '{}' }
+    const requests = []
+    const adapter = new ChatGptSiwcAdapter({
+      store, contextBudget: 4096, modelOverrides: { [model]: { efforts: ['low'] } },
+      fetchFn: async (_, init) => {
+        requests.push({ session: init.headers['session-id'], body: JSON.parse(init.body) })
+        const first = requests.length === 1
+        const output = first ? [reasoning, call] : [{ type: 'message', content: [{ type: 'output_text', text: 'done' }] }]
+        const usage = { input_tokens: 3000, output_tokens: 5, input_tokens_details: { cached_tokens: first ? 0 : 2500 } }
+        return new Response('data: ' + JSON.stringify({ type: 'response.completed', response: { output, usage } }) + '\n\n',
+          { headers: { 'x-request-id': 'request-' + requests.length } })
+      },
+    })
+    ctx.llm.registerAdapter([provider], adapter)
+    const sessionId = 'session-1'
+    const messages = [
+      createSystemMessage('stable prompt'),
+      createUserMessage({ source: { kind: 'user' }, content: user.content }),
+    ]
+    const options = {
+      provider, model, sessionId, messages, reasoningEffort: 'low', maxTokens: 8192,
+      tools: [{ name: 'lookup', description: 'Look up a value', parameters: { type: 'object' } }],
+    }
+    const assembler = new BlockAssembler()
+    for await (const chunk of ctx.llm.stream(options)) assembler.push(chunk)
+    expect(assembler.finish.kind).toBe('tool-calls')
+    messages.push(
+      assembler.message({ provider, model, replayState: assembler.replayState }),
+      createToolResultMessage({ callId: call.call_id, content: [{ type: 'text', text: 'result' }], isError: false }),
+      createSystemMessage('updated prompt'),
+    )
+    const chunks = await Array.fromAsync(ctx.llm.stream(options))
+    expect(chunks.at(-1)).toMatchObject({ type: 'finish', reason: { kind: 'stop' }, requestId: 'request-2' })
+    expect(chunks.find(c => c.type === 'usage').usage).toMatchObject({ inputTokens: 500, cacheReadTokens: 2500 })
+    expect(store.recordUsage.mock.lastCall[1]).toMatchObject({ inputTokens: 500, cacheReadTokens: 2500 })
+    const [first, second] = requests
+    expect(first).toMatchObject({ session: sessionId, body: { prompt_cache_key: sessionId, store: false, stream: true } })
+    expect(first.body.input[0]).toEqual(developer('stable prompt'))
+    expect(first.body).not.toHaveProperty('max_output_tokens')
+    expect(second).toEqual({
+      ...first, body: { ...first.body, input: [
+        ...first.body.input, reasoning, call,
+        { type: 'function_call_output', call_id: call.call_id, output: 'result' },
+        developer('updated prompt'),
+      ] },
+    })
+  })
+
   it('accepts the same placement values on the settings card and the server', () => {
     expect(Config({}).instructionsPlacement.get()).toBe('auto')
     const field = selectField('instructionsPlacement', INSTRUCTIONS_PLACEMENTS)

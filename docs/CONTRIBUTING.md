@@ -16,7 +16,7 @@ ChatGPT（SIWC）流程和公共 Responses API，用你自己的 ChatGPT 套餐�
 
 ## 开发环境
 
-Node `^22.19.0 || >=24.0.0`。这是一个包含两个包的 npm workspace：
+开发环境使用 Node.js `^24.22.3 || >=26.13.1` 和 DSH `0.4.0-rc.1`。仓库包含两个 npm 工作区包。
 
 ```bash
 npm install        # 安装 workspace（主机 + packages/siwc-core）

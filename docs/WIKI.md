@@ -6,7 +6,7 @@
 | --- | --- |
 | 安装与使用 | [项目首页](../README.md) · [插件使用说明](DETAIL.md) |
 | 版本 | [包信息](../package.json) · [更新日志](CHANGELOG.md) |
-| 语言 / 运行时 | TypeScript，Node `^22.19.0 \|\| >=24.0.0`，DSH 宿主 `^0.2.2-rc.1 \|\| ^0.3.0-rc.2` |
+| 语言 / 运行时 | TypeScript，Node.js `^24.22.3 \|\| >=26.13.1`，DSH 宿主 `^0.4.0-rc.1` |
 | 许可 | [MIT](../LICENSE) |
 | 仓库 | [DaNiuNai/dsh-chatgpt-siwc](https://github.com/DaNiuNai/dsh-chatgpt-siwc) |
 
@@ -161,7 +161,7 @@ previous_input_reuse_rate = cached_tokens / previous_input_tokens
   - 永远 `store: false`、`stream: true`。绝不发送 `max_output_tokens`、`temperature`、`top_p`、`prompt_cache_retention`、`truncation`、`metadata`、`user`。
   - 合并后依据 `instructionsPlacement` 选择首条开发者消息或顶层指令。后续更新在原位转为 `developer` 消息。参见[指令缓存探针](#指令缓存探针)。
   - 推理重放：力度不是 `none` 时请求 `include: ['reasoning.encrypted_content']`；已完成的推理项只在重放键匹配时才在工具调用前重新插入。
-  - **图片与文件输入：** `siwc-core/core/wire/request`（`buildResponsesRequest`）在原位渲染已解析的表面 `input_image` `data:` URL（`SiwcInlineImage`），并拒绝裸图片引用、文件以及工具结果内的附件（`UNSUPPORTED_CONTENT`，`tests/core-image-carriage.test.ts`）。DSH 宿主映射器（`src/serialize.ts`）声明 `SERIALIZABLE_INPUT_MODALITIES = ['text', 'image']`；对目录声明支持 `image` 输入的模型，适配器从宿主附件服务读取每张表面用户图片（`readImageRequest`，回退 `readImage`；`src/images.ts`），按文件头校验 PNG/JPEG/WEBP/GIF，单张上限 20 MiB、单次请求 base64 合计上限 64 MiB（超出 → `IMAGE_OFFLOAD_REQUIRED`），并序列化为宿主句柄文本 + `input_image`。其他模型、已卸载图片、文件与工具结果内附件保持宿主文本（`textOnlyImageText` / `offloadedImageText` / `fileHandleText`；`tests/image-input.test.ts`、`tests/unsupported-content.test.ts`）。
+  - **图片与文件输入**　仅当模型目录声明支持图片时，适配器才通过 DSH 的 `readImageRequest` 读取用户消息中的图片。同一附件只读取一次，每处引用保留各自的名称和坐标换算提示。插件按文件头校验 PNG、JPEG、WebP 和 GIF，单张上限 20 MiB，单次请求的 base64 合计上限 64 MiB。超过总量时由 DSH 根据 `IMAGE_OFFLOAD_REQUIRED` 卸载较早的图片。纯文本模型、已卸载的图片、文件和工具结果中的附件沿用宿主提供的文本描述。详见 [图片处理](../src/images.ts) 和 [兼容性测试](../tests/dsh-compat.test.mjs)。
 
 ```ts
 serializeRequest(options, { reasoningEffort: 'high' })
@@ -233,7 +233,7 @@ github:DaNiuNai/dsh-chatgpt-siwc
 
 启用插件，按提示重启 DSH。打开插件卡片，点击「使用 ChatGPT 登录」并授权套餐访问。
 
-已在 DSH `0.3.0-rc.2` 和 `0.2.2-rc.5` 上验证。运行 DSH `0.3.0-rc.2` 需要 Node.js `^24.22.3 || >=26.13.1`。只输入 `dsh-chatgpt-siwc` 会安装 npm 上的[上游版本](https://www.npmjs.com/package/dsh-chatgpt-siwc)。
+插件要求 DSH `^0.4.0-rc.1`。兼容性测试使用 `0.4.0-rc.1` 的插件版本检查器、Cordis 加载器和 LLM 运行时。只输入 `dsh-chatgpt-siwc` 会安装 npm 上的[上游版本](https://www.npmjs.com/package/dsh-chatgpt-siwc)。
 
 也可以在终端把本仓库的版本安装到 `web` 配置中。
 

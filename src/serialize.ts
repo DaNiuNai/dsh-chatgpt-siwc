@@ -17,14 +17,11 @@
  * the model can name the attachment. Everything else keeps the text projection:
  * every image on a text-only route (`textOnlyImageText`), an offloaded image on
  * an image route (`offloadedImageText`), every file (`fileHandleText`), and any
- * attachment nested in a tool result, because a function output is a string on
- * this route. The projection lives in the mapper's complete block walk so it
- * also enters tool-result content, which `projectImagesForTextModel` does not
- * walk. With `images` absent the wire bytes are exactly the pre-image-input
- * bytes for the selected placement. Images only ever ride in user input items.
+ * attachment in a tool message, because a function output is a string on
+ * this route. Images only ever ride in user input items.
  * The portable builder still refuses a bare image reference.
  *
- * Prompt caching (0.2.1-rc.5):
+ * Prompt caching:
  * - `prompt_cache_key` = the harness session id (hashed when longer than
  *   64 chars), stable across every turn of one session.
  * - The adapter mirrors this value in the `session-id` request header as a
@@ -43,9 +40,8 @@
  */
 
 import { LlmError, fileHandleText, offloadedImageText, requestImageHandleText, textOnlyImageText } from '@deepseek-ai/dsh-llm'
-import type { ContentBlock, GenerateOptions, Message, ModelModality } from '@deepseek-ai/dsh-llm'
+import type { AssistantMessage, ContentBlock, GenerateOptions, ModelModality } from '@deepseek-ai/dsh-llm/types'
 import { createHash } from 'node:crypto'
-import { fromLlmFailure } from './llm-error.ts'
 import type { InstructionsPlacement } from '#siwc-lib/constants'
 import { localizeError, SiwcError } from '#siwc-lib/errors'
 import { setHasher } from '#siwc-lib/hasher'
@@ -62,9 +58,6 @@ export type { ResponsesInputItem, ResponsesRequest } from '#siwc-lib/core/wire/r
 // byte-identical pure-TS SHA-256 default for portable runtimes; here the host swaps
 // in node:crypto so every wire body this mapper renders uses the platform digest.
 setHasher({ sha256Hex: input => createHash('sha256').update(input).digest('hex') })
-
-/** Legacy 0.1.x histories remain serializable; 0.2.x uses first-class tool messages. */
-type InputBlock = ContentBlock | { type: 'tool-result'; toolCallId: string; content: readonly InputBlock[] }
 
 /** Adapter-private replay data for one response (see ReplayEnvelope). */
 export interface SiwcReplayResponse { v: 1; key: string }
@@ -83,13 +76,13 @@ export const SERIALIZABLE_INPUT_MODALITIES: readonly ModelModality[] = RAW_SERIA
 /** Image request versions keyed by attachment id, prepared by the adapter for an image-capable model. */
 export type SerializeImages = ReadonlyMap<string, PreparedImage>
 
-function flattenText(blocks: readonly InputBlock[]): string {
+function flattenText(blocks: readonly ContentBlock[]): string {
   return blocks.filter(block => block.type === 'text').map(block => block.text).join('')
 }
 
-function replayBlocksFor(message: Message, key: string | undefined): readonly SiwcReplayBlock[] | undefined {
-  if (key === undefined || message.role !== 'assistant') return undefined
-  const state = (message.source as { replayState?: unknown }).replayState as { response?: unknown; blocks?: unknown } | undefined
+function replayBlocksFor(message: AssistantMessage, key: string | undefined): readonly SiwcReplayBlock[] | undefined {
+  if (key === undefined) return undefined
+  const state = message.source.replayState as { response?: unknown; blocks?: unknown } | undefined
   const response = state?.response as Partial<SiwcReplayResponse> | undefined
   if (response?.v !== 1 || response.key !== key || !Array.isArray(state?.blocks)) return undefined
   if (state.blocks.length !== message.content.length) return undefined
@@ -111,7 +104,7 @@ function pushProjectedText(parts: SiwcInputPart[], text: string): void {
  * Project input-side content blocks onto IR parts; non-input blocks carry no input form.
  * @param images - prepared versions; present only for a surface user message on an image-capable model.
  */
-function inputParts(blocks: readonly InputBlock[], images?: SerializeImages): SiwcInputPart[] {
+function inputParts(blocks: readonly ContentBlock[], images?: SerializeImages): SiwcInputPart[] {
   const parts: SiwcInputPart[] = []
   for (const block of blocks) {
     if (block.type === 'text') parts.push({ kind: 'text', text: block.text })
@@ -130,21 +123,18 @@ function inputParts(blocks: readonly InputBlock[], images?: SerializeImages): Si
       parts.push({ kind: 'image', ref: id, inline: { mediaType: version.mediaType, base64: version.base64 } })
     }
     else if (block.type === 'image' || block.type === 'file') {
-      // One walk covers surface occurrences and content nested in a tool
-      // result alike. The text is the host's own, verbatim.
+      // Tool messages always use the host's text projection.
       const text = block.type === 'image'
         ? textOnlyImageText(block.attachment)
         : fileHandleText(block.attachment, undefined)
       pushProjectedText(parts, text)
     }
-    // Nested content never receives `images`: a function output is a string here.
-    else if (block.type === 'tool-result') parts.push({ kind: 'tool-result', callId: String(block.toolCallId), parts: inputParts(block.content) })
   }
   return parts
 }
 
 /** Project assistant content blocks onto ordered IR parts (replay indexes by position). */
-function assistantParts(blocks: readonly InputBlock[]): SiwcAssistantPart[] {
+function assistantParts(blocks: readonly ContentBlock[]): SiwcAssistantPart[] {
   const parts: SiwcAssistantPart[] = []
   for (const block of blocks) {
     if (block.type === 'text') parts.push({ kind: 'text', text: block.text })
@@ -181,9 +171,9 @@ export function serializeRequest(
 
   const items: SiwcItem[] = []
   let leading = true
-  for (const message of options.messages as readonly Message[]) {
+  for (const message of options.messages) {
     if (message.role !== 'system') leading = false
-    const id = String(message.id)
+    const id = message.id ?? 'one-shot'
 
     if (message.role === 'tool') {
       items.push({ role: 'tool', id, callId: String(message.toolCallId), parts: inputParts(message.content) })
@@ -197,7 +187,7 @@ export function serializeRequest(
       else items.push({ role: 'system', id, parts: [{ kind: 'text', text }] })
       continue
     }
-    if ((message.role as string) === 'developer') {
+    if (message.role === 'developer') {
       // Tool-change events etc.; only their text has a Responses form.
       const text = flattenText(message.content)
       if (text.length > 0) items.push({ role: 'developer', id, parts: [{ kind: 'text', text }] })
@@ -234,7 +224,7 @@ export function serializeRequest(
   try {
     return buildResponsesRequest(request)
   } catch (error) {
-    if (error instanceof SiwcError) throw fromLlmFailure({ message: localizeError(error, 'en'), code: error.code })
+    if (error instanceof SiwcError) throw LlmError.fromFailure({ message: localizeError(error, 'en'), code: error.code })
     throw error
   }
 }

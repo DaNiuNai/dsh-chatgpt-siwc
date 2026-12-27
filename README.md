@@ -5,7 +5,7 @@
 
 [![许可](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%5E24.22.3%20%7C%7C%20%3E%3D26.13.1-339933?style=for-the-badge&logo=node.js&logoColor=white)](package.json)
-[![DSH](https://img.shields.io/badge/DSH-0.3.0--rc.2%20%7C%200.2.2--rc.5-4D6BFE?style=for-the-badge)](package.json)
+[![DSH](https://img.shields.io/badge/DSH-%5E0.4.0--rc.1-4D6BFE?style=for-the-badge)](package.json)
 [![提示缓存](https://img.shields.io/badge/提示缓存-96.8%25%20实测-555555?style=for-the-badge)](#缓存实测)
 
 [![技术手册](https://img.shields.io/badge/文档-Wiki-0969DA)](docs/WIKI.md) [![GitHub 仓库](https://img.shields.io/badge/source-GitHub-181717?logo=github)](https://github.com/DaNiuNai/dsh-chatgpt-siwc) [![XERJ 语料库贡献者](https://img.shields.io/badge/XERJ语料库-贡献者-8A2BE2)](https://hub.xerj.org/contributors/calisweetleaf)
@@ -32,7 +32,7 @@
 <details>
 <summary>兼容版本与命令行安装</summary>
 
-本仓库已在 DSH `0.3.0-rc.2` 和 `0.2.2-rc.5` 上验证。DSH `0.3.0-rc.2` 要求 Node.js `^24.22.3 || >=26.13.1`。
+当前插件支持 DSH `^0.4.0-rc.1`，包括后续 `0.4.x` 正式版。开发和测试使用 `0.4.0-rc.1`，需要 Node.js `^24.22.3 || >=26.13.1`。请先升级 DSH。原有账户、模型设置和提示缓存策略保持不变。
 
 如需在终端安装到 DSH 的 `web` 配置中，请运行以下命令。
 

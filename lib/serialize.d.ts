@@ -17,14 +17,11 @@
  * the model can name the attachment. Everything else keeps the text projection:
  * every image on a text-only route (`textOnlyImageText`), an offloaded image on
  * an image route (`offloadedImageText`), every file (`fileHandleText`), and any
- * attachment nested in a tool result, because a function output is a string on
- * this route. The projection lives in the mapper's complete block walk so it
- * also enters tool-result content, which `projectImagesForTextModel` does not
- * walk. With `images` absent the wire bytes are exactly the pre-image-input
- * bytes for the selected placement. Images only ever ride in user input items.
+ * attachment in a tool message, because a function output is a string on
+ * this route. Images only ever ride in user input items.
  * The portable builder still refuses a bare image reference.
  *
- * Prompt caching (0.2.1-rc.5):
+ * Prompt caching:
  * - `prompt_cache_key` = the harness session id (hashed when longer than
  *   64 chars), stable across every turn of one session.
  * - The adapter mirrors this value in the `session-id` request header as a
@@ -41,7 +38,7 @@
  *
  * @module dsh-chatgpt-siwc/serialize
  */
-import type { GenerateOptions, ModelModality } from '@deepseek-ai/dsh-llm';
+import type { GenerateOptions, ModelModality } from '@deepseek-ai/dsh-llm/types';
 import type { InstructionsPlacement } from '#siwc-lib/constants';
 import type { ResponsesRequest } from '#siwc-lib/core/wire/request';
 import type { PreparedImage } from './images.ts';
